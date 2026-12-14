@@ -1,0 +1,44 @@
+@page "/setup"
+@layout Layout.EmptyLayout
+@inject PortalApiClient Api
+@inject NavigationManager Navigation
+<PageTitle>Criar administrador · Portal de Instrumentação</PageTitle>
+<main class="login-panel">
+ <FluentText Size="TextSize.Size600" Weight="TextWeight.Semibold">Portal de Instrumentação</FluentText>
+ <h1>Criar administrador</h1>
+ @if(loading){<p role="status">Preparando o primeiro acesso…</p>}
+ else if(loadFailed){<p role="alert">@error Feche esta aba e abra novamente o link exibido na janela do portal.</p>}
+ else if(complete){
+  <p role="status">Administrador criado. Entre com o usuário <strong>admin</strong> e a senha que você escolheu.</p>
+  <FluentAnchorButton Href="/login" Appearance="ButtonAppearance.Primary">Ir para o login</FluentAnchorButton>
+ }
+ else if(!required){<p>O portal já possui uma conta cadastrada.</p><FluentAnchorButton Href="/login" Appearance="ButtonAppearance.Primary">Ir para o login</FluentAnchorButton>}
+ else if(string.IsNullOrEmpty(token)){<p>Abra o link de primeiro acesso exibido na janela do Portal.exe neste computador para criar o administrador.</p>}
+ else {
+  <p>Defina a senha do usuário <strong>admin</strong>. Com essa conta você poderá cadastrar os demais usuários.</p>
+  <p id="setup-password-help">Use de 12 a 128 caracteres, com letras e números.</p>
+  <form @onsubmit="Submit" @onsubmit:preventDefault aria-busy="@busy">
+   <FluentTextInput Label="Nova senha" @bind-Value="password" TextInputType="TextInputType.Password" Width="100%" AutoComplete="new-password" Required="true" MaxLength="128" Disabled="busy" aria-describedby="setup-password-help" />
+   <FluentTextInput Label="Confirmar senha" @bind-Value="confirmation" TextInputType="TextInputType.Password" Width="100%" AutoComplete="new-password" Required="true" MaxLength="128" Disabled="busy" />
+   @if(error is not null){<FluentMessageBar Intent="MessageBarIntent.Error" role="alert">@error</FluentMessageBar>}
+   <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="busy">@(busy?"Criando administrador…":"Criar administrador")</FluentButton>
+  </form>
+ }
+</main>
+@code {
+ string token="",password="",confirmation="";string? error;bool loading=true,required,complete,busy,loadFailed;
+ protected override async Task OnInitializedAsync(){
+  token=new Uri(Navigation.Uri).Fragment.TrimStart('#');
+  try{required=(await Api.Session()).SetupRequired;}catch(Exception ex){error=ex.Message;loadFailed=true;}finally{loading=false;}
+ }
+ async Task Submit(){
+  if(busy)return;
+  error=null;
+  if(password!=confirmation){error="As senhas não coincidem. Confira os dois campos.";return;}
+  if(password.Length is <12 or >128 || !password.Any(char.IsLetter) || !password.Any(char.IsDigit)){error="Use de 12 a 128 caracteres, com letras e números.";return;}
+  busy=true;
+  try{await Api.Post<bool>("api/auth/setup",new FirstRunRequest(token,password,confirmation));password="";confirmation="";token="";complete=true;Navigation.NavigateTo("/setup",replace:true);}
+  catch(Exception ex){error=ex.Message;}
+  finally{busy=false;}
+ }
+}

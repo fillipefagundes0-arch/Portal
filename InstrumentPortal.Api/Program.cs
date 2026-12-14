@@ -15,6 +15,7 @@ using Neo4j.Driver;
 var builder=WebApplication.CreateBuilder(args);
 builder.WebHost.UseStaticWebAssets();
 builder.Services.AddOpenApi();
+builder.Services.AddSingleton<FirstRun>();
 builder.Services.Configure<FormOptions>(o=>o.MultipartBodyLengthLimit=21*1024*1024);
 builder.WebHost.ConfigureKestrel(o=>o.Limits.MaxRequestBodySize=21*1024*1024);
 var dataPath=Path.GetFullPath(builder.Configuration["DataPath"]??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"InstrumentPortal","Dados"),builder.Environment.ContentRootPath);
@@ -89,7 +90,7 @@ app.UseSwaggerUI(o=>{o.SwaggerEndpoint("/openapi/v1.json","Instrument Portal API
 app.MapGet("/health/live",()=>Results.Ok(new{status="running"}));
 app.MapGet("/health/ready",async(IServiceProvider services,CancellationToken ct)=>{
  var ready=storageProvider.Equals("SQLite",StringComparison.OrdinalIgnoreCase)?await services.GetRequiredService<SqlitePortalDatabase>().Healthy(ct):await services.GetRequiredService<IGraphRepository>().Healthy(ct);
- return ready?Results.Ok(new{status="ready",database=storageProvider}):Results.StatusCode(503);
+ return ready?Results.Ok(new{status="ready",database=storageProvider,instanceId=builder.Configuration["Portal:InstanceId"],setupRequired=services.GetRequiredService<FirstRun>().Required}):Results.StatusCode(503);
 });
 app.MapFallbackToFile("index.html");
 using(var scope=app.Services.CreateScope()) {
@@ -99,8 +100,14 @@ using(var scope=app.Services.CreateScope()) {
  var repository=scope.ServiceProvider.GetRequiredService<ISecurityRepository>();
  if(!await repository.Read(async tx=>(await tx.Users()).Count>0)) {
   var bootstrap=builder.Configuration["Bootstrap:Password"];
-  if(string.IsNullOrEmpty(bootstrap))bootstrap=FirstRun.ReadAdminPassword();
-  await security.Bootstrap(builder.Configuration["Bootstrap:Login"]??"admin",bootstrap);
+  var setupToken=builder.Configuration["Portal:SetupToken"];
+  if(string.IsNullOrEmpty(bootstrap) && storageProvider.Equals("SQLite",StringComparison.OrdinalIgnoreCase) && localHttp && setupToken?.Length>=64) {
+   scope.ServiceProvider.GetRequiredService<FirstRun>().Enable(setupToken);
+   app.Logger.LogInformation("Primeiro acesso: crie a senha do administrador no navegador aberto pelo Portal.exe.");
+  } else {
+   if(string.IsNullOrEmpty(bootstrap))bootstrap=FirstRun.ReadAdminPassword();
+   await security.Bootstrap(builder.Configuration["Bootstrap:Login"]??"admin",bootstrap);
+  }
  }
 }
 app.Run();

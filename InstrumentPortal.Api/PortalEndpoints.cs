@@ -15,7 +15,14 @@ public static class PortalEndpoints {
    if(!HttpMethods.IsGet(context.HttpContext.Request.Method)) await context.HttpContext.RequestServices.GetRequiredService<IAntiforgery>().ValidateRequestAsync(context.HttpContext);
    return await next(context);
   });
-  api.MapGet("/auth/session",(HttpContext http,IAntiforgery csrf)=>new SessionDto(http.User.Identity?.IsAuthenticated==true?ApiIdentity.Actor(http):null,csrf.GetAndStoreTokens(http).RequestToken!));
+  api.MapGet("/auth/session",(HttpContext http,IAntiforgery csrf,FirstRun setup)=>new SessionDto(http.User.Identity?.IsAuthenticated==true?ApiIdentity.Actor(http):null,csrf.GetAndStoreTokens(http).RequestToken!,setup.Required));
+  api.MapPost("/auth/setup",async(FirstRunRequest request,FirstRun setup,SecurityService security,HttpContext http)=>{
+   if(!setup.Accepts(http,request.Token))return Results.StatusCode(403);
+   if(string.IsNullOrEmpty(request.Password))throw new ValidationException("Informe a senha do administrador.");
+   if(request.Password!=request.Confirmation)throw new ValidationException("As senhas não coincidem.");
+   if(!await security.Bootstrap("admin",request.Password,http.RequestAborted))return Results.Conflict(new ProblemDto("O administrador já foi criado. Entre com a conta existente."));
+   setup.Complete();return Results.Ok(true);
+  }).RequireRateLimiting("login");
   api.MapPost("/auth/login",async(LoginRequest request,SecurityService security,HttpContext http)=>{
    var (user,session)=await security.Login(request,http.RequestAborted);
    await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,ApiIdentity.Principal(user,session.Id),new AuthenticationProperties{IsPersistent=false,ExpiresUtc=session.ExpiresAt});return user;

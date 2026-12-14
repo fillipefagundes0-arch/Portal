@@ -4,7 +4,7 @@
 
 1. Extraia a pasta do pacote em um diretório gravável, por exemplo `C:\Portal`.
 2. Dê dois cliques em **Portal.exe**.
-3. O navegador abrirá em **http://127.0.0.1:5080/**. Mantenha a janela do portal aberta enquanto usa o sistema.
+3. Na base vazia, o navegador abrirá **Criar administrador**. Defina e confirme a senha de `admin` e depois entre no portal. Nas próximas execuções, abrirá **http://127.0.0.1:5080/**. Mantenha a janela do portal aberta enquanto usa o sistema.
 
 O pacote contém o .NET, a interface e o SQLite. Não precisa de Docker, Java, IIS, internet ou SDK .NET na máquina de destino. Destino da publicação: Windows x64; o ensaio local não substitui a homologação no Windows Server 2019 da companhia.
 
@@ -12,7 +12,9 @@ O pacote contém o .NET, a interface e o SQLite. Não precisa de Docker, Java, I
 
 Somente em uma cópia explicitamente preparada com dados migrados: se a pasta `Dados` veio no pacote, os cadastros e contas já estão nela. Use o login e a senha que utilizava no portal anterior. As sessões antigas não foram importadas: será necessário entrar novamente.
 
-Sem uma pasta `Dados` existente, a primeira execução solicita a criação da senha do usuário **admin** na janela do executável. Digite a senha duas vezes; os caracteres não aparecem na tela. Use de 12 a 128 caracteres, com letras e números. A senha é armazenada somente como hash com salt, e não em texto simples. Depois entre no navegador com `admin` e a senha escolhida.
+Sem usuários no banco, a primeira execução padrão abre a página **Criar administrador** no navegador deste computador. Informe e confirme a senha do usuário **admin**, usando de 12 a 128 caracteres, com letras e números. A senha é armazenada somente como hash com salt, e não em texto simples. Clique em **Ir para o login** e entre com `admin` e a senha escolhida. O cadastro inicial é desabilitado quando a conta é criada e não permite substituir usuários existentes.
+
+Se a aba fechar antes de concluir, abra novamente o link de primeiro acesso mostrado na janela do executável. Esse link vale apenas para a execução atual e para o próprio computador. No modo `--no-browser`, abra esse link manualmente. Configurações HTTPS e execução direta da API continuam oferecendo a criação pela janela interativa ou por `Bootstrap:Password`.
 
 ## Encerrar e abrir novamente
 
@@ -70,7 +72,7 @@ A integração com AD/LDAPS não foi implementada por esta alteração. Os perfi
 
 ## Se não abrir
 
-- **Porta ocupada:** encerre outra instância ou use `--port 5082`.
+- **Porta ocupada:** encerre outra instância ou use `--port 5082`. A versão 1.0.1 avisa antes de iniciar e confere a identidade do servidor antes de abrir o navegador. Uma aba antiga na porta 5080 pode pertencer a outra instalação; não apague dados para resolver esse conflito.
 - **Pasta sem permissão:** extraia para uma pasta gravável pelo usuário que executará o portal.
 - **Outra instância usando os dados:** encerre-a antes de abrir novamente.
 - **SmartScreen ou bloqueio de execução corporativo:** o binário gerado não possui certificado de assinatura de código. Siga a política de execução da companhia; a publicação não muda essas políticas.

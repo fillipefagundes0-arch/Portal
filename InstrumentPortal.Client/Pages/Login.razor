@@ -16,5 +16,6 @@
 </div>
 @code {
  string login="",password="";string? error;bool busy;
+ protected override async Task OnInitializedAsync(){try{if((await Api.Session()).SetupRequired)Navigation.NavigateTo("/setup");}catch(Exception ex){error=ex.Message;}}
  async Task Submit(){busy=true;try{await Api.Login(login,password);password="";Navigation.NavigateTo(Api.User?.MustChangePassword==true?"/account":"/",true);}catch(Exception ex){error=ex.Message;}finally{busy=false;}}
 }

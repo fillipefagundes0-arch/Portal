@@ -221,6 +221,33 @@ Check(!(await Get<List<CurrentUser>>(client,"api/users")).Any(u=>u.Id==managed.I
 await File.WriteAllTextAsync(Path.Combine(artifacts,"user-fixtures.json"),PortalJson.Serialize(createdUsers));
 await Post<bool>(client,"api/auth/logout",new{});Check((await client.GetAsync("api/matrix")).StatusCode==HttpStatusCode.Unauthorized,"logout revokes access");
 if(local) {
+ var setupRoot=Path.Combine(root,"first-run");
+ using(var setupFactory=new PortalFactory(uri,password,setupRoot,true,true)) {
+  using var first=setupFactory.CreateClient();
+  var firstSession=await Get<SessionDto>(first,"api/auth/session");
+  Check(firstSession.SetupRequired,"empty portable database offers browser setup without console input");
+  var firstRequest=new FirstRunRequest(PortalFactory.SetupToken,PortalFactory.AdminPassword,PortalFactory.AdminPassword);
+  Check((await first.PostAsJsonAsync("api/auth/setup",firstRequest)).StatusCode==HttpStatusCode.BadRequest,"first-run setup requires antiforgery token");
+  first.DefaultRequestHeaders.Add("X-CSRF-TOKEN",firstSession.CsrfToken);
+  Check((await first.PostAsJsonAsync("api/auth/setup",firstRequest with{Token="wrong"})).StatusCode==HttpStatusCode.Forbidden,"first-run setup rejects invalid launch token");
+  first.DefaultRequestHeaders.Add("X-Test-Remote","192.0.2.10");
+  Check((await first.PostAsJsonAsync("api/auth/setup",firstRequest)).StatusCode==HttpStatusCode.Forbidden,"first-run setup rejects non-loopback clients");
+  first.DefaultRequestHeaders.Remove("X-Test-Remote");
+  Check((await first.PostAsJsonAsync("api/auth/setup",firstRequest with{Confirmation="different"})).StatusCode==HttpStatusCode.BadRequest,"first-run setup requires matching passwords");
+  Check((await first.PostAsJsonAsync("api/auth/setup",firstRequest with{Password="short",Confirmation="short"})).StatusCode==HttpStatusCode.BadRequest,"first-run setup enforces password policy");
+  var attempts=await Task.WhenAll(Enumerable.Range(0,2).Select(_=>first.PostAsJsonAsync("api/auth/setup",firstRequest)));
+  Check(attempts.Count(r=>r.IsSuccessStatusCode)==1 && attempts.All(r=>r.IsSuccessStatusCode||r.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Conflict),"concurrent setup creates exactly one administrator");
+  foreach(var attempt in attempts)attempt.Dispose();
+  Check(!(await Get<SessionDto>(first,"api/auth/session")).SetupRequired,"first-run setup closes after creating administrator");
+  Check((await first.PostAsJsonAsync("api/auth/setup",firstRequest)).StatusCode==HttpStatusCode.Forbidden,"completed setup cannot be reused");
+  await Post<CurrentUser>(first,"api/auth/login",new LoginRequest("admin",PortalFactory.AdminPassword));
+  firstSession=await Get<SessionDto>(first,"api/auth/session");first.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");first.DefaultRequestHeaders.Add("X-CSRF-TOKEN",firstSession.CsrfToken);
+  Check((await Get<List<CurrentUser>>(first,"api/users")).Count==1,"initial browser account logs in as the only administrator");
+ }
+ using(var restartFactory=new PortalFactory(uri,password,setupRoot,true,true)) {
+  using var restarted=restartFactory.CreateClient();
+  Check(!(await Get<SessionDto>(restarted,"api/auth/session")).SetupRequired,"existing database does not reopen browser setup after restart");
+ }
  var database=factory.Services.GetRequiredService<SqlitePortalDatabase>();
  try{await database.Write<int>(async tx=>{await tx.Put("unit","U-999",new PortalUnit{Code="U-999",Name="Rollback"},"U-999");throw new InvalidOperationException("rollback esperado");});}catch(InvalidOperationException error)when(error.Message=="rollback esperado"){}
  Check(await database.Read(tx=>tx.Get<PortalUnit>("unit","U-999")) is null,"SQLite transaction rolls back incomplete writes");
@@ -239,9 +266,15 @@ if(local) {
 Console.WriteLine($"{checks} checks passed; isolated {(local?"SQLite":"Neo4j")}, no production data.");
 static async Task<T> Get<T>(HttpClient client,string path)=>await client.GetFromJsonAsync<T>(path,PortalJson.Options)??throw new Exception("Empty response");
 static async Task<T> Post<T>(HttpClient client,string path,object body){using var response=await client.PostAsJsonAsync(path,body,PortalJson.Options);if(!response.IsSuccessStatusCode)throw new Exception(await response.Content.ReadAsStringAsync());return await response.Content.ReadFromJsonAsync<T>(PortalJson.Options)??throw new Exception("Empty response");}
-sealed class PortalFactory(string uri,string password,string root,bool local=false):WebApplicationFactory<ApiHost::Program>{
+sealed class PortalFactory(string uri,string password,string root,bool local=false,bool browserSetup=false):WebApplicationFactory<ApiHost::Program>{
  public const string AdminPassword="Integration-Admin-Password-96217";
- protected override void ConfigureWebHost(IWebHostBuilder builder){builder.UseEnvironment("Development");builder.UseSetting("Storage:Provider",local?"SQLite":"Neo4j");builder.UseSetting("Neo4j:Uri",uri);builder.UseSetting("Neo4j:Password",password);builder.UseSetting("DataPath",root);builder.UseSetting("Bootstrap:Password",AdminPassword);builder.UseSetting("Bootstrap:Login","admin");builder.ConfigureLogging(o=>o.SetMinimumLevel(LogLevel.Error));}
+ public const string SetupToken="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+ protected override void ConfigureWebHost(IWebHostBuilder builder){builder.UseEnvironment("Development");builder.UseSetting("Storage:Provider",local?"SQLite":"Neo4j");builder.UseSetting("Neo4j:Uri",uri);builder.UseSetting("Neo4j:Password",password);builder.UseSetting("DataPath",root);builder.UseSetting("Bootstrap:Password",browserSetup?"":AdminPassword);builder.UseSetting("Bootstrap:Login","admin");if(browserSetup){builder.UseSetting("Portal:LocalHttp","true");builder.UseSetting("Portal:SetupToken",SetupToken);builder.UseSetting("urls","http://127.0.0.1:5080");builder.ConfigureServices(s=>s.AddSingleton<IStartupFilter,SetupRemoteAddress>());}builder.ConfigureLogging(o=>o.SetMinimumLevel(LogLevel.Error));}
+}
+sealed class SetupRemoteAddress:IStartupFilter {
+ public Action<Microsoft.AspNetCore.Builder.IApplicationBuilder> Configure(Action<Microsoft.AspNetCore.Builder.IApplicationBuilder> next)=>app=>{
+  app.Use(nextMiddleware=>context=>{context.Connection.RemoteIpAddress=IPAddress.Parse(context.Request.Headers["X-Test-Remote"].FirstOrDefault()??"127.0.0.1");return nextMiddleware(context);});next(app);
+ };
 }
 
 

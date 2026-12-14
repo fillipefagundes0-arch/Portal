@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 1.0.1 — 14/12/2026
+
+- Criação do administrador inicial no navegador para a base limpa do executável Windows.
+- Cadastro inicial limitado ao loopback, protegido por link temporário e CSRF, fechado após a primeira conta.
+- Verificação de porta ocupada e identidade da instância para impedir abertura de outra instalação no navegador.
+- 195 checks API/SQLite aprovados, incluindo regressões de primeiro acesso, concorrência, login e reinício.
+
 ## 1.0.0 — 14/12/2026
 
 - Distribuição Windows x64 em executável com .NET/ASP.NET Core 10.0.16 e SQLite incluídos.

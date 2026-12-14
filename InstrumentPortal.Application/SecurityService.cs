@@ -21,7 +21,7 @@ public sealed class SecurityService(ISecurityRepository repository) {
   } catch(FormatException) { return false; }
  }
  static string TokenHash(string token)=>Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token)));
- public Task Bootstrap(string login,string password,CancellationToken ct=default)=>repository.Write(async tx=>{
+ public Task<bool> Bootstrap(string login,string password,CancellationToken ct=default)=>repository.Write(async tx=>{
   if((await tx.Users()).Count!=0) return false;
   EngineeringRules.Password(password);
   var user=new UserAccount {Login=login.Trim().ToLowerInvariant(),Name="Administrador inicial",Role=PortalRole.Administrator,PasswordHash=HashPassword(password)};

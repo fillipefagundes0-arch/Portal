@@ -20,6 +20,8 @@ try {
  }
  var address=new Uri(settings.Address,UriKind.Absolute);
  if(address.Scheme is not ("http" or "https")||(!address.IsLoopback&&address.Scheme!="https"))throw new ArgumentException("Use HTTP apenas no próprio computador ou configure HTTPS para acesso pela rede.");
+ if(System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(endpoint=>endpoint.Port==address.Port))
+  throw new IOException($"A porta {address.Port} já está em uso. Encerre a outra instância do portal ou execute Portal.exe --port {(address.Port==65535?5082:address.Port+1)}. Nenhum navegador foi aberto.");
  var dataPath=Path.GetFullPath(settings.DataPath,executableDirectory);
  Directory.CreateDirectory(dataPath);
  // Hold the data directory for this launcher and its server for the whole run.
@@ -33,13 +35,17 @@ try {
  start.Environment["ASPNETCORE_ENVIRONMENT"]="Production";
  start.Environment["Storage__Provider"]="SQLite";
  start.Environment["Portal__LocalHttp"]=(address.Scheme=="http").ToString();
+ var instanceId=Guid.NewGuid().ToString("N");
+ var setupToken=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+ start.Environment["Portal__InstanceId"]=instanceId;
+ start.Environment["Portal__SetupToken"]=setupToken;
  foreach(var argument in new[]{"--contentRoot",applicationDirectory,"--DataPath",dataPath,"--urls",address.ToString().TrimEnd('/')})start.ArgumentList.Add(argument);
  using var server=Process.Start(start)??throw new InvalidOperationException("Não foi possível iniciar o servidor local.");
  // Both processes share the console; ASP.NET receives Ctrl+C and shuts down cleanly.
  Console.CancelKeyPress+=(_,eventArgs)=>eventArgs.Cancel=true;
  Console.WriteLine("Endereço: "+address);
  Console.WriteLine("Mantenha esta janela aberta. Para encerrar, pressione Ctrl+C.");
- var openTask=settings.OpenBrowser?OpenWhenReady(server,address):Task.CompletedTask;
+ var openTask=OpenWhenReady(server,address,instanceId,setupToken,settings.OpenBrowser);
  await server.WaitForExitAsync();
  await openTask;
  if(server.ExitCode!=0)throw new InvalidOperationException("O portal foi encerrado com erro. Verifique a mensagem acima e se a porta está livre.");
@@ -67,17 +73,24 @@ static string ExtractApplication() {
  return destination;
 }
 
-static async Task OpenWhenReady(Process server,Uri address) {
+static async Task OpenWhenReady(Process server,Uri address,string instanceId,string setupToken,bool openBrowser) {
  using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(2)};
  while(!server.HasExited) {
   try {
    using var response=await client.GetAsync(new Uri(address,"/health/ready"));
    if(response.IsSuccessStatusCode) {
-    try{Process.Start(new ProcessStartInfo(address.ToString()){UseShellExecute=true});}
-    catch(Exception error){Console.WriteLine("Abra o endereço no navegador. "+error.Message);}
+    using var health=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+    if(!health.RootElement.TryGetProperty("instanceId",out var id)||id.GetString()!=instanceId) {await Task.Delay(500);continue;}
+    var initial=health.RootElement.GetProperty("setupRequired").GetBoolean();
+    var destination=initial?new Uri(address,"/setup#"+setupToken).ToString():address.ToString();
+    if(initial)Console.WriteLine("Crie o administrador no navegador: "+destination);
+    if(openBrowser&&!server.HasExited) {
+     try{Process.Start(new ProcessStartInfo(destination){UseShellExecute=true});}
+     catch(Exception error){Console.WriteLine("Abra o endereço acima no navegador. "+error.Message);}
+    }
     return;
    }
-  } catch(HttpRequestException) {} catch(TaskCanceledException) {}
+  } catch(HttpRequestException) {} catch(TaskCanceledException) {} catch(JsonException) {}
   await Task.Delay(500);
  }
 }

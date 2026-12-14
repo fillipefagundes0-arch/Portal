@@ -2,9 +2,9 @@
 
 Portal em Blazor WebAssembly, Fluent UI Blazor 5 e ASP.NET Core 10, com banco SQLite local. A versão Windows abre por `Portal.exe`, com .NET e interface incluídos, sem Docker, Java ou IIS. Procedimento: [executável Windows](docs/executavel-windows.md).
 
-## Versão 1.0.0
+## Versão 1.0.1
 
-Baixe o [pacote Windows com base limpa](https://github.com/fillipefagundes0-arch/Portal/releases/tag/v1.0.0), extraia em uma pasta nova e execute `Portal.exe`. No primeiro uso, defina a senha de `admin` na janela do programa. Não copie a pasta `Dados` de outra instalação se quiser começar sem cadastros. O banco e os usuários anteriores não acompanham a distribuição.
+Baixe o [pacote Windows com base limpa](https://github.com/fillipefagundes0-arch/Portal/releases/tag/v1.0.1), extraia em uma pasta nova e execute `Portal.exe`. No primeiro uso, defina a senha de `admin` na página **Criar administrador** aberta no navegador. Não copie a pasta `Dados` de outra instalação se quiser começar sem cadastros. O banco e os usuários anteriores não acompanham a distribuição.
 
 O código-fonte fica neste repositório; os executáveis ficam nas Releases. [Histórico de versões](CHANGELOG.md).
 

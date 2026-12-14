@@ -17,7 +17,7 @@ else{
  FluentDialog? passwordDialog;bool passwordShown;
  protected override async Task OnAfterRenderAsync(bool firstRender){if(passwordDialog is not null&&!passwordShown){passwordShown=true;await passwordDialog.ShowAsync();}}
  bool loading=true;
- protected override async Task OnInitializedAsync(){try{await Api.Session();}finally{loading=false;}}
+ protected override async Task OnInitializedAsync(){try{if((await Api.Session()).SetupRequired)Navigation.NavigateTo("/setup");}finally{loading=false;}}
  async Task Logout(){await Api.Logout();Navigation.NavigateTo("/login",true);}
 }
 
