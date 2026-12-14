@@ -1,0 +1,18 @@
+@using static InstrumentPortal.Client.InstrumentDetailsPresentation
+<FluentAccordionItem Id="@($"details-alarm-{Alarm.Id}")" Expanded="Expanded" ExpandedChanged="ExpandedChanged" HeadingLevel="3" Class="details-alarm">
+ <HeaderTemplate><div class="details-alarm-summary"><strong>@Display(Alarm.Code)</strong><span>@Display(Alarm.Description)</span><span>SP: @SetPoint(Alarm)</span><span>@Alarm.Actions.Count ações</span><span class="detail-status @(Alarm.Enabled?"enabled":"disabled")">@(Alarm.Enabled?"Habilitado":"Desabilitado")</span></div></HeaderTemplate>
+ <ChildContent>
+ @if(Expanded){<div class="details-alarm-content">
+ @if(!Alarm.Enabled){<p class="detail-note">Desabilitado — estas ações estão configuradas, mas não participam da matriz.</p>}
+ @if(Alarm.Actions.Count==0){<p class="detail-empty">Nenhuma ação vinculada a este alarme.</p>}
+ else{<div class="details-table-scroll" tabindex="0" role="region" aria-label="@($"Ações de {Alarm.Code}")"><table class="simple-table"><caption class="details-sr-only">Ações de @Alarm.Code</caption><thead><tr><th scope="col">Equipamento afetado</th><th scope="col">Tipo de ação</th><th scope="col">Comando</th><th scope="col">Descrição da ação</th></tr></thead><tbody>
+ @foreach(var action in Alarm.Actions){<tr @key="action.Id"><td><strong>@Display(action.Code)</strong></td><td>@Display(action.ActionType)</td><td>@(action.IsAlarm&&string.IsNullOrWhiteSpace(action.Operation)?"Não se aplica":Display(action.Operation))</td><td>@(action.IsAlarm&&string.IsNullOrWhiteSpace(action.Description)?"Não se aplica":Display(action.Description))@if(ActionWarning(action) is {} warning){<p class="detail-warning" role="note"><FluentIcon Value="@(new Icons.Regular.Size16.Warning())" /> @warning</p>}</td></tr>}
+ </tbody></table></div>}
+ </div>}
+ </ChildContent>
+</FluentAccordionItem>
+@code{
+ [Parameter,EditorRequired]public PortalAlarm Alarm{get;set;}=null!;
+ [Parameter]public bool Expanded{get;set;}
+ [Parameter]public EventCallback<bool> ExpandedChanged{get;set;}
+}

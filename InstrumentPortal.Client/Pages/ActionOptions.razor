@@ -1,0 +1,22 @@
+@page "/cadastro/acoes"
+@inject PortalApiClient Api
+@inject RegistrationDraft Draft
+<PageTitle>@Title · Portal</PageTitle>
+<FluentLink Href="/cadastro">Cadastrar / editar</FluentLink>
+@if(Draft.ReturnUrl(Api.User?.Id) is {} returnUrl){<div class="unit-actions"><FluentAnchorButton Href="@returnUrl">Voltar ao instrumento</FluentAnchorButton></div>}
+<div class="simple-heading"><h1>@Title</h1><p>@(IsDocument?"Cadastre os tipos de documento usados no apoio ao planejamento.":IsType?"Cadastre outros tipos além de Intertravamento, Impedimento e Alarme.":"Cadastre outras ações além de Abrir, Fechar, Partir e Parar.")</p></div>
+<div class="unit-actions"><FluentAnchorButton Href="/cadastro/acoes?tipo=type">Tipos de ação</FluentAnchorButton><FluentAnchorButton Href="/cadastro/acoes?tipo=action">Ações</FluentAnchorButton><FluentAnchorButton Href="/cadastro/acoes?tipo=document-type">Tipos de documento</FluentAnchorButton></div>
+@if(error is not null){<FluentMessageBar Intent="MessageBarIntent.Error">@error</FluentMessageBar>}
+@if(message is not null){<FluentMessageBar Intent="MessageBarIntent.Success">@message</FluentMessageBar>}
+@if(Api.CanEdit){<form class="simple-search" @onsubmit="Save" @onsubmit:preventDefault><FluentTextInput Label="@(IsDocument?"Novo tipo de documento":IsType?"Novo tipo de ação":"Nova ação")" Placeholder="@(IsDocument||IsType?"Nome do tipo":"Nome da ação")" @bind-Value="name" Required="true" Width="100%" Disabled="busy" /><FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="@(busy||loading)">Cadastrar</FluentButton></form>}
+@if(loading){<p role="status">Carregando opções…</p>}
+else{@if(!Options.Any()){<p>Nenhum tipo de documento cadastrado. Informe o nome acima para começar.</p>}<div class="table-scroll"><table class="simple-table"><thead><tr><th scope="col">@(IsDocument?"Tipo de documento":IsType?"Tipo de ação":"Ação")</th></tr></thead><tbody>@foreach(var option in Options){<tr><td>@option</td></tr>}</tbody></table></div><p class="alarm-hint">No cadastro do instrumento, atualize a lista correspondente para usar as novas opções.</p>}
+@code {
+ [SupplyParameterFromQuery(Name="tipo")]public string? Kind{get;set;}
+ bool IsType=>Kind=="type";bool IsDocument=>Kind=="document-type";string Title=>IsDocument?"Tipos de documento":IsType?"Tipos de ação":"Ações";IEnumerable<string> Options=>IsDocument?catalog.DocumentTypes:IsType?catalog.Types:catalog.Actions;
+ ActionCatalog catalog=ActionCatalog.Defaults();string name="";string?error,message;bool busy,loading;
+ protected override async Task OnParametersSetAsync(){name="";error=message=null;loading=true;try{await Load();}catch(Exception ex){error=ex.Message;}finally{loading=false;}}
+ async Task Load()=>catalog=await Api.Get<ActionCatalog>("api/action-catalog");
+ async Task Save(){busy=true;error=message=null;try{var saved=await Api.Post<ActionOption>("api/action-catalog",new ActionOption(IsDocument?"document-type":IsType?"type":"action",name));await Load();name="";message=$"{saved.Name} cadastrado. A opção já está disponível para os instrumentos.";}catch(Exception ex){error=ex.Message;}finally{busy=false;}}
+}
+

@@ -1,0 +1,25 @@
+@inherits LayoutComponentBase
+@inject PortalApiClient Api
+@inject NavigationManager Navigation
+@if(loading){<p class="boot" role="status">Abrindo portal…</p>}
+else if(Api.User is null){<div class="login-panel"><h1>Portal de Instrumentação</h1><p>Entre para consultar ou cadastrar instrumentos.</p><FluentAnchorButton Href="/login" Appearance="ButtonAppearance.Primary">Entrar</FluentAnchorButton></div>}
+else if(Api.User.MustChangePassword){
+ <div class="password-gate"><div class="password-portal-name">Portal de Instrumentação</div><FluentDialog Class="password-dialog" aria-labelledby="password-title" @ref="passwordDialog" Modal="true" PreventDismissOnEscape="true"><div class="password-dialog-content"><InstrumentPortal.Client.Pages.Account /><div class="password-exit"><span>Prefere continuar depois?</span><FluentButton OnClick="Logout">Sair da conta</FluentButton></div></div></FluentDialog></div>
+}
+else{
+ <header class="app-header"><a class="app-brand" href="/">Portal de Instrumentação</a><span class="app-user">@Api.User.Name</span><FluentButton OnClick="Logout">Sair</FluentButton></header>
+ <div class="portal-shell"><nav class="main-nav" aria-label="Navegação principal"><NavLink href="/" Match="NavLinkMatch.All">Buscar</NavLink>@if(Api.User.Role!=PortalRole.Viewer){<NavLink href="/cadastro">Cadastrar / editar</NavLink>}<NavLink href="/matrix">Causa e efeito</NavLink>@if(Api.User.Role==PortalRole.Administrator){<NavLink href="/usuarios">Usuários</NavLink>}@if(Api.User.Role!=PortalRole.Viewer){<NavLink href="/account">Minha conta</NavLink>}</nav>
+ <main class="simple-content">@if(Api.User.Role==PortalRole.Viewer && !ViewerRoute){<h1>Acesso restrito</h1><p>Seu perfil permite buscar instrumentos, consultar detalhes e acessar causa e efeito.</p><FluentAnchorButton Href="/">Voltar à busca</FluentAnchorButton>}else{@Body}</main></div>
+}
+<FluentProviders />
+@code{
+ bool ViewerRoute {get{var path=Navigation.ToBaseRelativePath(Navigation.Uri).Split('?')[0].TrimEnd('/');return path==""||path=="matrix"||path.StartsWith("instrumentos/",StringComparison.OrdinalIgnoreCase);}}
+ FluentDialog? passwordDialog;bool passwordShown;
+ protected override async Task OnAfterRenderAsync(bool firstRender){if(passwordDialog is not null&&!passwordShown){passwordShown=true;await passwordDialog.ShowAsync();}}
+ bool loading=true;
+ protected override async Task OnInitializedAsync(){try{await Api.Session();}finally{loading=false;}}
+ async Task Logout(){await Api.Logout();Navigation.NavigateTo("/login",true);}
+}
+
+
+

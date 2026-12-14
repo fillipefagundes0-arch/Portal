@@ -1,0 +1,52 @@
+@page "/"
+@inject PortalClientService Service
+<PageTitle>Instrumentos · Portal de Automação</PageTitle>
+<div class="heading">
+ <div><h1>Instrumentos</h1><p>Consulte instrumentos, alarmes e documentação técnica.</p></div>
+ @if (user is { Profile: not AccessProfile.Visualizacao }) {
+  <FluentAnchorButton Href="/instrumento/0" Appearance="ButtonAppearance.Primary">Cadastrar instrumento</FluentAnchorButton>
+ }
+</div>
+@if (error is not null) { <p class="message" role="alert">@error</p> }
+@if (loading && user is null) { <p role="status">Carregando instrumentos…</p> }
+@if (user is not null) {
+ <p class="identity">@user.Key · @user.Profile</p>
+ <form @onsubmit="Search" @onsubmit:preventDefault class="search">
+  <FluentTextInput Label="Buscar por TAG, descrição, área ou alarme" @bind-Value="query" Placeholder="Ex.: PT-101, pressão, utilidades…" Width="100%" />
+  <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="@loading">Consultar</FluentButton>
+ </form>
+ <section class="card" aria-labelledby="instruments-title">
+  <h2 id="instruments-title">Instrumentos cadastrados <FluentBadge>@items.Count</FluentBadge></h2>
+  <div class="table-wrap">
+   <FluentDataGrid Items="items.AsQueryable()" Loading="loading" Style="min-width: 680px; width: 100%" ShowHover="true">
+    <ChildContent>
+    <PropertyColumn Property="@(i => i.Tag)" Title="TAG" Sortable="true" />
+    <PropertyColumn Property="@(i => i.Description)" Title="Descrição" Sortable="true" />
+    <PropertyColumn Property="@(i => i.Area)" Title="Área" Sortable="true" />
+    <TemplateColumn Title="Fabricante / modelo">@context.Manufacturer @context.Model</TemplateColumn>
+    <TemplateColumn Title="Ficha"><FluentLink Href="@($"/instrumento/{context.Id}")" aria-label="@($"Abrir ficha de {context.Tag}")">Abrir ficha</FluentLink></TemplateColumn>
+    </ChildContent>
+    <EmptyContent><p class="empty">Nenhum instrumento encontrado. Cadastre o primeiro instrumento ou ajuste a busca.</p></EmptyContent>
+   </FluentDataGrid>
+  </div>
+  <p class="muted">Até 200 resultados por consulta.</p>
+ </section>
+}
+@code {
+ PortalUser? user; string query = ""; string? error; List<Instrument> items = []; bool loading = true;
+ protected override async Task OnInitializedAsync() {
+  try {
+   user = await Service.Current();
+   if (user is null) error = "Acesso não autorizado. Solicite ao administrador o cadastro da sua identidade Windows (DOMÍNIO\\chave).";
+   else await Search();
+  } catch { error = "Não foi possível consultar a base. Recarregue a página ou contate o administrador."; }
+  finally { loading = false; }
+ }
+ async Task Search() {
+  loading = true;
+  try { items = await Service.Search(query); error = null; }
+  catch (Exception ex) when (ex is UnauthorizedAccessException or System.ComponentModel.DataAnnotations.ValidationException) { error = ex.Message; }
+  catch { error = "Não foi possível consultar a base. Tente novamente."; }
+  finally { loading = false; }
+ }
+}

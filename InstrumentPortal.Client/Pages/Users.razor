@@ -1,0 +1,56 @@
+@page "/usuarios"
+@implements IDisposable
+@inject PortalApiClient Api
+<PageTitle>Usuários · Portal</PageTitle>
+@if(Api.User is not {Role:PortalRole.Administrator}){<h1>Usuários</h1><FluentMessageBar Intent="MessageBarIntent.Warning">Somente o administrador pode consultar e criar usuários.</FluentMessageBar><FluentLink Href="/">Voltar à busca</FluentLink>}
+else if(Api.User.MustChangePassword){<h1>Usuários</h1><p>Altere sua senha inicial antes de criar usuários.</p><FluentAnchorButton Href="/account">Alterar minha senha</FluentAnchorButton>}
+else{
+<section class="users-page">
+ <div class="users-heading"><div class="simple-heading"><h1>Usuários</h1><p>Crie contas e defina o perfil de acesso ao portal.</p></div><FluentButton OnClick="ToggleForm" Disabled="busy">@(showForm?"Fechar formulário":"Novo usuário")</FluentButton></div>
+ @if(message is not null){<FluentMessageBar Intent="MessageBarIntent.Success">@message</FluentMessageBar>}
+ @if(showForm){<section class="user-create" aria-labelledby="new-user-title"><h2 id="new-user-title">Criar usuário</h2><p class="user-note">A senha inicial deverá ser alterada no primeiro acesso. Entregue-a ao usuário por um canal privado.</p>
+ @if(createError is not null){<FluentMessageBar Intent="MessageBarIntent.Error">@createError</FluentMessageBar>}
+ <form @key="formVersion" @onsubmit="Create" @onsubmit:preventDefault><fieldset disabled="@busy"><div class="register-grid">
+ <FluentTextInput Label="Nome completo" @bind-Value="name" Required="true" MaxLength="300" Width="100%" AutoComplete="off" />
+ <FluentTextInput Label="Login" @bind-Value="login" Required="true" MaxLength="150" Placeholder="nome.sobrenome" Width="100%" AutoComplete="off" />
+ <div><FluentSelect TOption="RoleOption" TValue="PortalRole" Label="Perfil de acesso" Items="roles" OptionText="@(r=>r.Label)" OptionValue="@(r=>r.Role)" @bind-Value="role" Width="100%" /><p class="user-role-description">@RoleDescription(role)</p></div>
+ <div class="user-password-rule"><strong>Senha inicial</strong><p>De 12 a 128 caracteres, com letras e números.</p></div>
+ <FluentTextInput Label="Senha inicial" @bind-Value="password" TextInputType="TextInputType.Password" Required="true" Width="100%" AutoComplete="new-password" />
+ <FluentTextInput Label="Confirmar senha inicial" @bind-Value="confirmation" TextInputType="TextInputType.Password" Required="true" Width="100%" AutoComplete="new-password" />
+ </div></fieldset><div class="editor-tools"><FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="busy">@(busy?"Criando usuário…":"Criar usuário")</FluentButton><FluentButton OnClick="ClearForm" Disabled="busy">Limpar formulário</FluentButton></div></form>
+ </section>}
+ <section aria-labelledby="user-list-title"><div class="users-list-heading"><h2 id="user-list-title">Contas cadastradas</h2><FluentButton OnClick="Load" Disabled="@(busy||loading)">Atualizar lista</FluentButton></div>
+ <div class="users-search"><FluentTextInput Label="Buscar usuário" Placeholder="Nome, login ou perfil" @bind-Value="query" @bind-Value:after="()=>page=1" Width="100%" /><span role="status">@Filtered.Count() conta(s) encontrada(s)</span><FluentButton OnClick="()=>{query=string.Empty;page=1;}" Disabled="@(query.Length==0)">Limpar busca</FluentButton></div>
+ @if(listError is not null){<FluentMessageBar Intent="MessageBarIntent.Error">@listError</FluentMessageBar>}
+ @if(loading){<p role="status">Carregando usuários…</p>}
+ else if(users.Count==0&&listError is null){<p class="simple-empty">Nenhum usuário cadastrado.</p>}
+ else if(!Filtered.Any()){<p class="simple-empty">Nenhuma conta corresponde à busca.</p>}
+ else{<div class="table-scroll" tabindex="0" role="region" aria-label="Usuários cadastrados"><table class="simple-table"><caption class="details-sr-only">Contas de acesso ao portal</caption><thead><tr><th scope="col">Nome</th><th scope="col">Login</th><th scope="col">Perfil</th><th scope="col">Status</th><th scope="col">Senha inicial</th><th scope="col">Gerenciar</th></tr></thead><tbody>@foreach(var user in Filtered.Skip((page-1)*20).Take(20)){<tr @key="user.Id"><td>@user.Name @if(user.Id==Api.User.Id){<small>(você)</small>}</td><td>@user.Login</td><td>@RoleLabel(user.Role)</td><td>@(user.Active?"Ativo":"Inativo")</td><td>@(user.MustChangePassword?"Troca pendente":"Já alterada")</td><td><FluentButton OnClick="()=>Edit(user)">Editar</FluentButton><FluentButton OnClick="()=>{deleting=user;manageError=null;showManage=true;}" Disabled="@(user.Id==Api.User.Id)">Excluir</FluentButton></td></tr>}</tbody></table></div><div class="simple-pagination"><FluentButton OnClick="()=>page--" Disabled="@(page<=1)">Anterior</FluentButton><span>Página @(page) de @Pages</span><FluentButton OnClick="()=>page++" Disabled="@(page>=Pages)">Próxima</FluentButton></div>}
+ @if(users.Count==1000){<p class="user-note">A consulta está limitada às primeiras 1000 contas.</p>}
+ </section>
+</section>}
+@if(editing is not null){<FluentDialog @ref="manageDialog" Modal="true" PreventDismissOnEscape="true"><h2>Editar usuário</h2><p>Login: @editing.Login</p>@if(manageError is not null){<FluentMessageBar Intent="MessageBarIntent.Error">@manageError</FluentMessageBar>}<FluentTextInput Label="Nome completo" @bind-Value="editName" Width="100%" /><FluentSelect TOption="RoleOption" TValue="PortalRole" Label="Perfil de acesso" Items="roles" OptionText="@(r=>r.Label)" OptionValue="@(r=>r.Role)" @bind-Value="editRole" Width="100%" /><FluentCheckbox Label="Usuário ativo" @bind-Value="editActive" /><p>Ao salvar, as sessões deste usuário serão encerradas.</p><FluentButton OnClick="SaveUser" Disabled="busy" Appearance="ButtonAppearance.Primary">Salvar usuário</FluentButton><FluentButton OnClick="()=>editing=null" Disabled="busy">Cancelar</FluentButton></FluentDialog>}
+@if(deleting is not null){<FluentDialog @ref="manageDialog" Modal="true" PreventDismissOnEscape="true"><h2>Excluir usuário?</h2><p>A conta @deleting.Login será excluída e suas sessões serão encerradas. Esta ação não pode ser desfeita. Os registros de engenharia e a auditoria serão preservados.</p>@if(manageError is not null){<FluentMessageBar Intent="MessageBarIntent.Error">@manageError</FluentMessageBar>}<FluentButton OnClick="DeleteUser" Disabled="busy" Appearance="ButtonAppearance.Primary">Confirmar exclusão</FluentButton><FluentButton OnClick="()=>{deleting=null;manageError=null;}" Disabled="busy">Cancelar</FluentButton></FluentDialog>}
+@code{
+ FluentDialog? manageDialog;bool showManage;
+ protected override async Task OnAfterRenderAsync(bool firstRender){if(showManage&&manageDialog is not null){showManage=false;await manageDialog.ShowAsync();}}
+ CurrentUser? editing,deleting;string editName="";PortalRole editRole;bool editActive;string?manageError;
+ void Edit(CurrentUser u){showManage=true;editing=u;editName=u.Name;editRole=u.Role;editActive=u.Active;manageError=null;}
+ async Task SaveUser(){if(busy||editing is null)return;busy=true;manageError=null;try{var u=await Api.Post<CurrentUser>("api/users/update",new UserUpdate(editing.Id,editing.Login,editName,editRole,editActive));users.RemoveAll(x=>x.Id==u.Id);users.Add(u);editing=null;message="Usuário atualizado. As sessões anteriores foram encerradas.";}catch(Exception ex){manageError=ex.Message;}finally{busy=false;}}
+ async Task DeleteUser(){if(busy||deleting is null)return;busy=true;manageError=null;try{await Api.Post<bool>($"api/users/{deleting.Id}/delete",new{});users.RemoveAll(x=>x.Id==deleting.Id);deleting=null;page=Math.Min(page,Pages);message="Usuário excluído.";}catch(Exception ex){manageError=ex.Message;}finally{busy=false;}}
+ sealed record RoleOption(PortalRole Role,string Label);
+ static readonly RoleOption[] roles=[new(PortalRole.Viewer,"Consulta"),new(PortalRole.Engineer,"Engenheiro"),new(PortalRole.Reviewer,"Revisor"),new(PortalRole.Approver,"Aprovador"),new(PortalRole.Administrator,"Administrador")];
+ List<CurrentUser> users=[];string name="",login="",password="",confirmation="",query="";PortalRole role=PortalRole.Viewer;bool showForm=true,busy,loading;int page=1,formVersion;string?message,createError,listError;
+ IEnumerable<CurrentUser> Filtered=>users.Where(u=>string.Join(" ",u.Name,u.Login,RoleLabel(u.Role)).Contains(query.Trim(),StringComparison.OrdinalIgnoreCase)).OrderBy(u=>u.Name,StringComparer.CurrentCultureIgnoreCase).ThenBy(u=>u.Login);
+ int Pages=>Math.Max(1,(int)Math.Ceiling(Filtered.Count()/20d));
+ static string RoleLabel(PortalRole value)=>roles.FirstOrDefault(r=>r.Role==value)?.Label??value.ToString();
+ static string RoleDescription(PortalRole value)=>value switch{PortalRole.Administrator=>"Gerencia usuários e possui acesso aos cadastros do portal.",PortalRole.Engineer=>"Consulta e cadastra instrumentos, alarmes, ações e catálogos. Não gerencia usuários.",PortalRole.Reviewer=>"Perfil de revisor existente. No portal atual, possui acesso de consulta.",PortalRole.Approver=>"Perfil de aprovador existente. No portal atual, possui acesso de consulta.",_=>"Consulta instrumentos, documentos e a matriz. Não altera cadastros."};
+ protected override async Task OnInitializedAsync(){if(Api.User is {Role:PortalRole.Administrator,MustChangePassword:false})await Load();}
+ async Task Load(){if(loading)return;loading=true;try{users=await Api.Get<List<CurrentUser>>("api/users");page=Math.Min(page,Pages);listError=null;}catch(Exception ex){listError=ex.Message;}finally{loading=false;}}
+ void ToggleForm(){showForm=!showForm;if(!showForm)password=confirmation="";}
+ void ClearForm(){name=login=password=confirmation="";role=PortalRole.Viewer;createError=null;formVersion++;}
+ async Task Create(){if(busy)return;createError=null;message=null;if(password!=confirmation){createError="As senhas não coincidem.";return;}busy=true;try{var created=await Api.Post<CurrentUser>("api/users",new UserCreate(login,name,role,password));password=confirmation="";formVersion++;users.RemoveAll(u=>u.Id==created.Id);users.Add(created);query=created.Login;page=1;name=login="";role=PortalRole.Viewer;message=$"Usuário {created.Login} criado com perfil {RoleLabel(created.Role)}. A troca da senha inicial será obrigatória no primeiro acesso.";}catch(Exception ex){createError=ex.Message;}finally{busy=false;}}
+ public void Dispose(){password=confirmation="";}
+}
+
+

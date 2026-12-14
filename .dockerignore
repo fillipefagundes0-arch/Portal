@@ -1,0 +1,12 @@
+**/bin
+**/obj
+**/App_Data
+.git
+.env*
+artifacts
+node_modules
+tests
+Portal
+Portal.Client
+Portal.Shared
+InstrumentPortal.Tests

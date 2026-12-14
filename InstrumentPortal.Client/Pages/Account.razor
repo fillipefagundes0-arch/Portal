@@ -1,0 +1,27 @@
+@page "/account"
+@implements IDisposable
+@inject PortalApiClient Api
+@inject NavigationManager Navigation
+<PageTitle>@(FirstAccess?"Definir senha pessoal":"Minha conta") · Portal</PageTitle>
+<section class="password-form" aria-labelledby="password-title">
+ <div class="password-heading"><FluentIcon Value="@(new Icons.Regular.Size24.LockClosed())" /><h1 id="password-title">@(FirstAccess?"Defina sua senha pessoal":"Alterar senha")</h1></div>
+ <p class="password-intro">@(FirstAccess?"Bem-vindo ao Portal de Instrumentação. Substitua a senha inicial para liberar seu acesso.":"Atualize a senha de acesso à sua conta.")</p>
+ <p class="password-identity">Conta <strong>@Api.User?.Login</strong></p>
+ @if(error is not null){<div role="alert"><FluentMessageBar Intent="MessageBarIntent.Error">@error</FluentMessageBar></div>}
+ <form @onsubmit="Save" @onsubmit:preventDefault aria-busy="@busy">
+  <fieldset disabled="@busy">
+   <FluentTextInput Label="@(FirstAccess?"Senha inicial":"Senha atual")" @bind-Value="current" TextInputType="@(reveal?TextInputType.Text:TextInputType.Password)" AutoComplete="current-password" Required="true" MaxLength="128" Width="100%" />
+   <div class="password-new"><FluentTextInput Label="Nova senha" @bind-Value="password" TextInputType="@(reveal?TextInputType.Text:TextInputType.Password)" AutoComplete="new-password" Required="true" MaxLength="128" Width="100%" /><p id="password-policy">Use de 12 a 128 caracteres, com letras e números. A nova senha deve ser diferente da atual.</p></div>
+   <FluentTextInput Label="Confirmar nova senha" @bind-Value="confirmation" TextInputType="@(reveal?TextInputType.Text:TextInputType.Password)" AutoComplete="new-password" Required="true" MaxLength="128" Width="100%" />
+   <FluentCheckbox Label="Mostrar senhas" @bind-Value="reveal" />
+  </fieldset>
+  <div class="password-next"><FluentIcon Value="@(new Icons.Regular.Size16.Info())" /><p>Após salvar, entre novamente com sua nova senha. Suas sessões anteriores serão encerradas.</p></div>
+  <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="busy" Class="password-submit">@(busy?"Salvando senha…":"Salvar senha e ir para o login")</FluentButton>
+ </form>
+</section>
+@code{
+ bool FirstAccess=>Api.User?.MustChangePassword==true;
+ string current="",password="",confirmation="";string?error;bool busy,reveal;
+ async Task Save(){if(busy)return;error=null;if(string.IsNullOrEmpty(current)){error="Informe sua senha atual.";return;}if(password.Length is <12 or >128||!password.Any(char.IsLetter)||!password.Any(char.IsDigit)){error="Use de 12 a 128 caracteres, incluindo letras e números.";return;}if(password==current){error="Escolha uma senha diferente da senha atual.";return;}if(password!=confirmation){error="A confirmação não corresponde à nova senha.";return;}busy=true;try{await Api.Post<bool>("api/auth/password",new PasswordChangeRequest(current,password));current=password=confirmation="";Navigation.NavigateTo("/login",true);}catch(Exception ex){error=ex.Message;}finally{busy=false;}}
+ public void Dispose(){current=password=confirmation="";}
+}

@@ -1,0 +1,7 @@
+@page "/recover"
+@layout Layout.EmptyLayout
+@inject PortalApiClient Api
+<PageTitle>Recuperar acesso · Engenharia</PageTitle><div class="login-panel"><h1>Recuperar acesso</h1><p>Solicite ao administrador um token de uso único após a verificação da sua identidade. O token expira em 15 minutos.</p>
+@if(error is not null){<FluentMessageBar Intent="MessageBarIntent.Error">@error</FluentMessageBar>}@if(done){<FluentMessageBar Intent="MessageBarIntent.Success">Senha recuperada. Entre novamente.</FluentMessageBar>}
+<form @onsubmit="Save" @onsubmit:preventDefault><FluentTextInput Label="Usuário" @bind-Value="login" Width="100%" /><FluentTextInput Label="Token de recuperação" @bind-Value="token" Width="100%" /><FluentTextInput Label="Nova senha" @bind-Value="password" TextInputType="TextInputType.Password" Width="100%" /><FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="busy">Recuperar senha</FluentButton></form><FluentLink Href="/login">Voltar ao acesso</FluentLink></div>
+@code{string login="",token="",password="";string?error;bool done,busy;async Task Save(){busy=true;try{await Api.Post<bool>("api/auth/reset",new PasswordResetRequest(login,token,password));token=password="";done=true;error=null;}catch(Exception ex){error=ex.Message;}finally{busy=false;}}}

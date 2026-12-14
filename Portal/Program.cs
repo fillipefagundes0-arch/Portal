@@ -2,11 +2,14 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Server.IISIntegration;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Components.Authorization;
 using Portal;
-using Portal.Components;
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddRazorComponents().AddInteractiveServerComponents();
-builder.Services.AddCascadingAuthenticationState();
+builder.WebHost.UseStaticWebAssets();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuthenticationStateProvider, RequestAuthenticationStateProvider>();
+builder.Services.AddAntiforgery(o => o.HeaderName = "X-CSRF-TOKEN");
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 21 * 1024 * 1024);
 builder.Services.AddAuthentication(IISDefaults.AuthenticationScheme);
 builder.Services.AddAuthorization();
 builder.Services.AddDbContextFactory<PortalDb>(o => {
@@ -29,7 +32,8 @@ using (var scope = app.Services.CreateScope()) {
   await db.SaveChangesAsync();
  }
 }
-if (!app.Environment.IsDevelopment()) { app.UseExceptionHandler("/erro", createScopeForErrors: true); app.UseHsts(); }
+if (!app.Environment.IsDevelopment()) app.UseHsts();
+app.UseBlazorFrameworkFiles();
 app.UseStaticFiles();
 app.UseAuthentication();
 // Local test identity is unavailable in Production and cannot be selected by a request header.
@@ -41,7 +45,7 @@ if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("LocalDe
  });
 }
 app.UseAuthorization();
-app.UseAntiforgery();
+app.MapPortalApi();
 app.MapGet("/anexos/{id:int}", async (int id, HttpContext http, IDbContextFactory<PortalDb> factory) => {
  await using var db = await factory.CreateDbContextAsync();
  var key = PortalService.Normalize(http.User.Identity?.Name ?? "");
@@ -54,5 +58,7 @@ app.MapGet("/anexos/{id:int}", async (int id, HttpContext http, IDbContextFactor
  return Results.File(path, "application/octet-stream", item.FileName);
 });
 app.MapGet("/health", () => Results.Ok(new { status = "running" }));
-app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
+app.MapFallbackToFile("index.html");
 app.Run();
+
+public partial class Program { }

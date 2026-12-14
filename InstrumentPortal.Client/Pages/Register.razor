@@ -1,0 +1,85 @@
+@page "/cadastro/instrumento"
+@page "/cadastro/{Id:guid}"
+@using InstrumentPortal.Client.Components
+@implements IDisposable
+@inject RegistrationDraft Draft
+@inject PortalApiClient Api
+@inject NavigationManager Navigation
+<PageTitle>Cadastro · Portal</PageTitle>
+<NavigationLock ConfirmExternalNavigation="Dirty" OnBeforeInternalNavigation="BeforeNavigation" />
+@if(loading){<p role="status">Carregando cadastro…</p>}
+else{
+ <div class="registration-workspace">
+ <header class="registration-summary"><div class="summary-main"><div><h1>@(record.Tag.Length>0?record.Tag:"Novo instrumento")</h1><p>@(record.Name.Length>0?record.Name:"Cadastro de instrumento")</p></div><span class="save-state @(Dirty?"is-pending":"")" role="status">@(busy?"Salvando…":Dirty?"Alterações não salvas":record.Version>0?"Salvo · versão "+record.Version:"Novo cadastro")</span></div>
+ <div class="summary-bottom"><p>@(record.Unit.Length>0?record.Unit:"Unidade pendente") · Equipamento pai: @(record.Equipment.Length>0?record.Equipment:"Não informado") · @record.Alarms.Count(a=>a.Enabled) alarmes habilitados · @record.Alarms.Where(a=>a.Enabled).Sum(a=>a.Actions.Count) ações</p><div class="editor-tools">
+ @if(Api.CanEdit){<FluentButton OnClick="Save" Appearance="ButtonAppearance.Primary" Disabled="@(busy||uploading)"><FluentIcon Value="@(new Icons.Regular.Size16.Save())" /> Salvar alterações</FluentButton>}
+ <FluentAnchorButton Href="@MatrixUrl" Disabled="@(record.Version==0||Dirty||busy||uploading)">Ver na matriz</FluentAnchorButton>
+ <FluentButton OnClick="()=>tools=!tools" Disabled="busy" aria-expanded="@(tools.ToString().ToLowerInvariant())">Ferramentas</FluentButton></div></div>
+ @if(tools&&Api.CanEdit){<div class="compact-tools" aria-label="Cadastros auxiliares">@foreach(var item in quickItems){<FluentButton OnClick="()=>quickKind=item.Kind">@item.Label</FluentButton>}<FluentButton OnClick="RefreshAll">Atualizar listas</FluentButton></div>}
+ </header>
+ @if(error is not null){<FluentMessageBar Intent="MessageBarIntent.Error">@error</FluentMessageBar>}
+ @if(message is not null){<FluentMessageBar Intent="MessageBarIntent.Success">@message</FluentMessageBar>}
+ @if(pendingNavigation is not null){<div class="confirmation" role="alert"><p>Existem alterações não salvas. Sair descartará o que foi alterado neste formulário.</p><FluentButton OnClick="Leave">Descartar alterações e sair</FluentButton><FluentButton OnClick="()=>pendingNavigation=null">Continuar editando</FluentButton></div>}
+ <div class="registration-tabs" role="tablist" aria-label="Cadastro do instrumento">@for(var i=0;i<tabs.Length;i++){var index=i;<button type="button" role="tab" id="@($"register-tab-{i}")" aria-selected="@((tab==i).ToString().ToLowerInvariant())" aria-controls="@($"register-panel-{i}")" tabindex="@(tab==i?0:-1)" @ref="tabButtons[index]" @onkeydown="e=>TabKey(e,index)" @onclick="()=>tab=index">@tabs[i]</button>}</div>
+ <section class="registration-panel" id="register-panel-0" role="tabpanel" aria-labelledby="register-tab-0" hidden="@(tab!=0)"><h2>Dados gerais</h2><p>Identificação do instrumento e vínculo com a unidade.</p><fieldset disabled="@(busy||uploading||!Api.CanEdit)"><div class="register-grid">
+ <FluentTextInput Label="TAG" Placeholder="PI_211001" @bind-Value="record.Tag" @bind-Value:after="TagChanged" Width="100%" Required="true" />
+ <FluentTextInput Label="Descrição" @bind-Value="record.Name" Width="100%" Required="true" />
+ <FluentSelect TOption="PortalUnit" TValue="string" Label="Unidade" Items="units" OptionText="@(u=>u.Display)" OptionValue="@(u=>u.Code)" @bind-Value="record.Unit" @bind-Value:after="UnitChanged" Placeholder="Selecione uma unidade" Width="100%" />
+ <FluentSelect TOption="PortalEquipment" TValue="string" Label="Equipamento pai (opcional)" Items="InstrumentEquipment" OptionText="@(e=>e.Display)" OptionValue="@(e=>e.Code)" @bind-Value="record.Equipment" Placeholder="Selecione um equipamento" Width="100%" />
+ </div></fieldset><div class="editor-tools"><FluentButton OnClick='()=>quickKind="unit"' Disabled="@(!Api.CanEdit||busy)">Cadastrar unidade</FluentButton><FluentButton OnClick='()=>quickKind="equipment"' Disabled="@(!Api.CanEdit||busy)">Cadastrar equipamento pai</FluentButton><FluentButton OnClick='()=>record.Equipment=""' Disabled="@(!Api.CanEdit||busy)">Limpar equipamento pai</FluentButton></div><p class="alarm-hint">Padrão da TAG: PI_211001. Os três primeiros dígitos sugerem a unidade; a seleção pode ser alterada.</p>@if(unitHint is not null){<p class="unit-hint">@unitHint</p>}</section>
+ <section class="registration-panel" id="register-panel-1" role="tabpanel" aria-labelledby="register-tab-1" hidden="@(tab!=1)"><div class="section-toolbar"><div><h2>Alarmes e ações</h2><p>Cada alarme pode atuar sobre vários equipamentos.</p></div><div class="editor-tools"><FluentButton OnClick="()=>expanded.UnionWith(record.Alarms.Select(a=>a.Id))">Expandir todos</FluentButton><FluentButton OnClick="()=>expanded.Clear()">Recolher todos</FluentButton><FluentButton OnClick="AddAlarm" Disabled="@(busy||!Api.CanEdit||record.Alarms.Count>=50)">Adicionar alarme</FluentButton></div></div>
+ @if(record.Alarms.Count==0){<p class="empty-inline">Informe a TAG para sugerir os alarmes da variável.</p>}
+ @foreach(var alarm in record.Alarms){<RegistrationAlarm Changed="OnChildChanged" @key="alarm.Id" Alarm="alarm" Catalog="catalog" Equipment="equipment" Expanded="expanded.Contains(alarm.Id)" ExpandedChanged="value=>SetExpanded(alarm.Id,value)" EditorOpen="value=>EditorChanged(alarm.Id,value)" Remove="()=>RemoveAlarm(alarm)" ReadOnly="@(busy||uploading||!Api.CanEdit)" />}
+ </section>
+ <section class="registration-panel" id="register-panel-2" role="tabpanel" aria-labelledby="register-tab-2" hidden="@(tab!=2)"><RegistrationDocuments Changed="OnChildChanged" Record="record" Catalog="catalog" ReadOnly="@(busy||uploading||!Api.CanEdit)" UploadingChanged="value=>uploading=value" /><FluentButton OnClick='()=>quickKind="document-type"' Disabled="@(!Api.CanEdit||busy)">Cadastrar tipo de documento</FluentButton></section>
+ <section class="registration-panel" id="register-panel-3" role="tabpanel" aria-labelledby="register-tab-3" hidden="@(tab!=3)"><RegistrationPlanning Changed="OnChildChanged" Record="record" ReadOnly="@(busy||uploading||!Api.CanEdit)" UploadingChanged="value=>uploading=value" /></section>
+ @if(quickKind is not null){<RegistrationCatalogDialog @key="quickKind" Kind="@quickKind" Units="units" SelectedUnit="@record.Unit" Created="Created" Closed="()=>quickKind=null" />}
+ </div>
+}
+@code{
+ [Parameter]public Guid? Id{get;set;}PortalRecord record=new();bool loading,busy,uploading,tools,savedNavigation;int tab;string baseline="";string?quickKind,pendingNavigation;readonly HashSet<Guid> expanded=[];readonly HashSet<Guid> openEditors=[];string?error,message;string previousTag="";string?unitHint;List<PortalUnit> units=[];List<PortalEquipment> equipment=[];ActionCatalog catalog=ActionCatalog.Defaults();readonly Dictionary<int,PortalAlarm> presets=[];
+ protected override async Task OnParametersSetAsync(){savedNavigation=false;loading=true;try{units=await Api.Get<List<PortalUnit>>("api/units");catalog=await Api.Get<ActionCatalog>("api/action-catalog");equipment=await Api.Get<List<PortalEquipment>>("api/equipment");record=Draft.Take(Api.User?.Id,Id)??(Id is {} id?await Api.Get<PortalRecord>($"api/records/{id}"):new());RegistrationCompatibility.Load(record);presets.Clear();previousTag=record.Tag;UpdateTag(false);baseline=PortalJson.Serialize(record);error=null;message=null;}catch(Exception ex){error=ex.Message;}finally{loading=false;}}
+ IEnumerable<PortalEquipment> InstrumentEquipment=>WithLegacy(equipment.Where(e=>e.Unit==record.Unit),record.Equipment);
+ IEnumerable<PortalEquipment> AffectedEquipment(string code)=>WithLegacy(equipment,code);
+ IEnumerable<PortalEquipment> WithLegacy(IEnumerable<PortalEquipment> source,string code){var items=source.ToList();if(!string.IsNullOrEmpty(code)&&!items.Any(e=>e.Code==code))items.Insert(0,new(){Code=code,Name="Valor do cadastro anterior",Unit=record.Unit});return items;}
+ void UnitChanged(){if(equipment.Any(e=>e.Code==record.Equipment&&e.Unit!=record.Unit))record.Equipment="";}
+ async Task RefreshEquipment(){try{equipment=await Api.Get<List<PortalEquipment>>("api/equipment");error=null;}catch(Exception ex){error=ex.Message;}}
+ void TagChanged(){UpdateTag(true);UnitChanged();}
+ void UpdateTag(bool suggestUnit){
+  record.Tag=AlarmPresets.NormalizeTag(record.Tag);
+  var suggestions=AlarmPresets.Generate(record.Tag);var old=AlarmPresets.Generate(previousTag);
+  for(var i=0;i<suggestions.Count;i++){
+   if(presets.TryGetValue(i,out var current)){
+    if(i<old.Count&&AlarmPresets.NormalizeTag(current.Code)==old[i].Code)current.Code=suggestions[i].Code;
+    if(i<old.Count&&current.Description==old[i].Description)current.Description=suggestions[i].Description;
+   }else{
+    current=record.Alarms.FirstOrDefault(a=>a.PresetKey==suggestions[i].PresetKey||AlarmPresets.NormalizeTag(a.Code)==suggestions[i].Code)??suggestions[i];
+    if(!record.Alarms.Contains(current))record.Alarms.Add(current);current.PresetKey=suggestions[i].PresetKey;presets[i]=current;
+   }
+  }
+  var suggested=AlarmPresets.SuggestedUnit(record.Tag);
+  if(suggestUnit&&record.Tag!=AlarmPresets.NormalizeTag(previousTag)&&suggested is not null)record.Unit=units.Any(u=>u.Code==suggested)?suggested:"";
+  unitHint=suggested is null?null:units.Any(u=>u.Code==suggested)?$"Unidade indicada pela TAG: {suggested}. Você pode selecionar outra unidade.":$"A TAG indica {suggested}, que ainda não está cadastrada. Cadastre a unidade ou selecione outra.";
+  previousTag=record.Tag;
+ }
+ async Task RefreshUnits(){try{units=await Api.Get<List<PortalUnit>>("api/units");var suggested=AlarmPresets.SuggestedUnit(record.Tag);if(string.IsNullOrEmpty(record.Unit)&&units.Any(u=>u.Code==suggested))record.Unit=suggested!;UpdateTag(false);error=null;}catch(Exception ex){error=ex.Message;}}
+ public void Dispose(){if(!loading&&!busy&&Api.CanEdit&&Api.User is {} user&&(Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("cadastro/acoes")||Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("equipamentos")))Draft.Keep(user.Id,Id,record);}
+ void AddAction(PortalAlarm alarm)=>alarm.Actions.Add(new());
+ async Task RefreshCatalog(){try{catalog=await Api.Get<ActionCatalog>("api/action-catalog");error=null;}catch(Exception ex){error=ex.Message;}}
+ void AddAlarm(){var alarm=new PortalAlarm{Enabled=true};record.Alarms.Add(alarm);expanded.Add(alarm.Id);tab=1;}
+ async Task Save(){if(busy||uploading)return;if(openEditors.Count>0){error="Aplique ou cancele a edição da ação antes de salvar.";return;}busy=true;try{if(record.Documents.Count>0){record.DocumentNumber=record.Documents[0].Number;record.DocumentType=record.Documents[0].Type;}record=await Api.Post<PortalRecord>("api/records",record);presets.Clear();previousTag=record.Tag;UpdateTag(false);baseline=PortalJson.Serialize(record);error=null;message="Cadastro salvo. Os alarmes e suas ações já estão disponíveis em causa e efeito.";if(!Id.HasValue){savedNavigation=true;Navigation.NavigateTo($"/cadastro/{record.Id}",replace:true);}}catch(Exception ex){error=ex.Message;message=null;}finally{busy=false;}}
+ readonly ElementReference[] tabButtons=new ElementReference[4];
+ async Task TabKey(KeyboardEventArgs e,int index){var next=e.Key switch{"ArrowRight"=>(index+1)%4,"ArrowLeft"=>(index+3)%4,"Home"=>0,"End"=>3,_=>-1};if(next>=0){tab=next;await tabButtons[next].FocusAsync();}}
+ static readonly string[] tabs=["Dados gerais","Alarmes e ações","Documentação","Apoio ao planejamento"];
+ static readonly (string Kind,string Label)[] quickItems=[("unit","Cadastrar unidade"),("equipment","Cadastrar equipamento"),("type","Cadastrar tipo de ação"),("action","Cadastrar comando"),("document-type","Cadastrar tipo de documento")];
+ async Task RefreshAll(){await RefreshUnits();await RefreshEquipment();await RefreshCatalog();}
+ void OnChildChanged(){}
+ bool Dirty=>!loading&&baseline.Length>0&&(PortalJson.Serialize(record)!=baseline||openEditors.Count>0);
+ void SetExpanded(Guid id,bool value){if(value)expanded.Add(id);else expanded.Remove(id);}
+ void EditorChanged(Guid id,bool value){if(value)openEditors.Add(id);else openEditors.Remove(id);}
+ void RemoveAlarm(PortalAlarm alarm){record.Alarms.Remove(alarm);expanded.Remove(alarm.Id);openEditors.Remove(alarm.Id);}
+ void BeforeNavigation(LocationChangingContext context){if(savedNavigation)return;if(busy||uploading){context.PreventNavigation();error="Aguarde a operação em andamento antes de sair.";}else if(Dirty){context.PreventNavigation();pendingNavigation=context.TargetLocation;}}
+ void Leave(){baseline=PortalJson.Serialize(record);openEditors.Clear();var target=pendingNavigation;pendingNavigation=null;if(target is not null)Navigation.NavigateTo(target);}
+ string MatrixUrl=>"/matrix?tag="+Uri.EscapeDataString(record.Tag)+"&record="+record.Id;
+ async Task Created(string value){var kind=quickKind;units=await Api.Get<List<PortalUnit>>("api/units");equipment=await Api.Get<List<PortalEquipment>>("api/equipment");catalog=await Api.Get<ActionCatalog>("api/action-catalog");if(kind=="unit")record.Unit=value;if(kind=="equipment"&&tab==0){var item=equipment.First(e=>e.Code==value);record.Unit=item.Unit;record.Equipment=value;}if(kind=="document-type"&&record.Documents.Count>0&&record.Documents[^1].Type.Length==0)record.Documents[^1].Type=value;quickKind=null;tools=false;}
+}

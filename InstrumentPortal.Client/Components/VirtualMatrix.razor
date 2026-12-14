@@ -1,0 +1,22 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+<div class="mx-grid" @ref="root" role="grid" tabindex="0" aria-label="Matriz de causa e efeito. Use as setas, Home, End, Control Home e Control End para navegar."></div>
+@code {
+ [Parameter,EditorRequired] public SimpleMatrix Data {get;set;}=default!;
+ [Parameter] public int Zoom {get;set;}=100;
+ [Parameter] public string Density {get;set;}="Normal";
+ [Parameter] public bool RelatedCells {get;set;}
+ [Parameter] public EventCallback<MatrixSelection> Selected {get;set;}
+ ElementReference root;IJSObjectReference? module;DotNetObjectReference<VirtualMatrix>? receiver;SimpleMatrix? previous;string configuration="";
+ protected override async Task OnAfterRenderAsync(bool first){
+  var key=$"{Zoom}:{Density}:{RelatedCells}";
+  if(first){module=await JS.InvokeAsync<IJSObjectReference>("import","./matrix-grid.js");receiver=DotNetObjectReference.Create(this);await module.InvokeVoidAsync("create",root,Data,new{zoom=Zoom,density=Density,relatedCells=RelatedCells},receiver);}
+  else if(module is not null&&(previous!=Data||configuration!=key))await module.InvokeVoidAsync("update",root,Data,new{zoom=Zoom,density=Density,relatedCells=RelatedCells});
+  previous=Data;configuration=key;
+ }
+ [JSInvokable] public Task SelectCell(string causeId,string effectCode,int row,int column)=>Selected.InvokeAsync(new(causeId,effectCode,row,column));
+ public async Task Start(){if(module is not null)await module.InvokeVoidAsync("start",root);}
+ public async Task<int> Fit()=>module is null?100:await module.InvokeAsync<int>("fit",root);
+ public async ValueTask DisposeAsync(){if(module is not null){try{await module.InvokeVoidAsync("dispose",root);await module.DisposeAsync();}catch(JSDisconnectedException){}}receiver?.Dispose();}
+ public record MatrixSelection(string CauseId,string EffectCode,int Row,int Column);
+}

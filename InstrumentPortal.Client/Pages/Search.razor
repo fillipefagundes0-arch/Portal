@@ -1,0 +1,25 @@
+@page "/"
+@page "/cadastro/editar"
+@inject NavigationManager Navigation
+@inject PortalApiClient Api
+<PageTitle>Buscar · Portal</PageTitle>
+<div class="simple-heading"><h1>@(Editing?"Editar instrumento":"Buscar instrumento")</h1><p>Encontre por TAG, descrição, unidade ou equipamento.</p></div>
+<form class="simple-search" @onsubmit="SearchNow" @onsubmit:preventDefault>
+ <FluentTextInput Label="O que você procura?" Placeholder="Ex.: PI_211001 ou Compressor" @bind-Value="query" Width="100%" />
+ <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="busy">Buscar</FluentButton>
+</form>
+@if(error is not null){<FluentMessageBar Intent="MessageBarIntent.Error">@error</FluentMessageBar>}
+@if(busy){<p role="status">Buscando…</p>}
+else if(result.Total==0){<div class="simple-empty"><h2>Nenhum instrumento cadastrado</h2><p>@(query==""?"Comece cadastrando um instrumento e suas relações de causa e efeito.":"Tente outra TAG, unidade ou equipamento.")</p>@if(Api.CanEdit){<FluentAnchorButton Href="/cadastro/instrumento" Appearance="ButtonAppearance.Primary">Cadastrar instrumento</FluentAnchorButton>}</div>}
+else{
+ <div class="table-scroll"><table class="simple-table"><thead><tr><th>TAG</th><th>Descrição</th><th>Unidade</th><th>Equipamento</th><th></th></tr></thead><tbody>@foreach(var item in result.Items){<tr><td><strong>@item.Tag</strong></td><td>@item.Name</td><td>@item.Unit</td><td>@item.Equipment</td><td><FluentLink Href="@(Editing&&Api.CanEdit?$"/cadastro/{item.Id}":$"/instrumentos/{item.Id}")">@(Editing&&Api.CanEdit?"Editar":"Detalhes")</FluentLink></td></tr>}</tbody></table></div>
+ <div class="simple-pagination"><FluentButton OnClick="Previous" Disabled="@(page==1)">Anterior</FluentButton><span>@result.Total instrumentos · Página @(page)</span><FluentButton OnClick="Next" Disabled="@(page*20>=result.Total)">Próxima</FluentButton></div>
+}
+@code{
+ bool Editing=>Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("cadastro/editar");
+ string query="";int page=1;bool busy;string?error;PortalSearchResult result=new([],0,1);
+ protected override Task OnInitializedAsync()=>Load();
+ async Task Load(){busy=true;try{result=await Api.Get<PortalSearchResult>($"api/records?query={Uri.EscapeDataString(query)}&page={page}");error=null;}catch(Exception ex){error=ex.Message;}finally{busy=false;}}
+ async Task SearchNow(){page=1;await Load();}async Task Previous(){page--;await Load();}async Task Next(){page++;await Load();}
+}
+

@@ -1,0 +1,30 @@
+@inject PortalApiClient Api
+<h2>Apoio ao planejamento</h2><p>Prepare o acesso e as condições de intervenção em campo.</p>
+<div class="register-grid">
+ <FluentTextInput Label="Localização física" @bind-Value="Record.LocationCode" Width="100%" Disabled="ReadOnly" />
+ <FluentTextInput Label="Observações de acesso" @bind-Value="Record.Planning.AccessNotes" Width="100%" Disabled="ReadOnly" />
+ <FluentSelect TOption="string" TValue="string" Label="Necessidade de andaime ou plataforma" Items="Assessments" @bind-Value="Record.Planning.Scaffold" Width="100%" Disabled="ReadOnly" />
+ <FluentSelect TOption="string" TValue="string" Label="Necessidade de parada de equipamento" Items="Assessments" @bind-Value="Record.Planning.Shutdown" Width="100%" Disabled="ReadOnly" />
+ <FluentSelect TOption="string" TValue="string" Label="Necessidade de liberação operacional" Items="Assessments" @bind-Value="Record.Planning.OperationalRelease" Width="100%" Disabled="ReadOnly" />
+ <FluentTextInput Label="Especialidade responsável" @bind-Value="Record.Planning.Specialty" Width="100%" Disabled="ReadOnly" />
+ <FluentTextInput Label="Tempo estimado de intervenção" @bind-Value="Record.Planning.EstimatedTime" Placeholder="Ex.: 2 horas" Width="100%" Disabled="ReadOnly" />
+ <FluentTextInput Label="Observações de manutenção" @bind-Value="Record.Planning.MaintenanceNotes" Width="100%" Disabled="ReadOnly" />
+</div>
+<h3>Fotografias da localização</h3><p>PNG ou JPEG, até 20 MB por arquivo. Remover uma referência preserva o arquivo original.</p>
+@if(!ReadOnly){<label class="file-picker">Adicionar fotografia<InputFile OnChange="Upload" accept=".png,.jpg,.jpeg" disabled="@(uploading||ReadOnly)" /></label>}
+@if(uploading){<p role="status">Enviando fotografia…</p>}
+@if(error is not null){<p class="validation-error" role="alert">@error</p>}
+<div class="photo-list">@foreach(var photo in Record.Planning.Photos){<div @key="photo.Key"><a href="@($"/api/registration-files/{photo.Key}?preview=true")" target="_blank" rel="noopener"><img src="@($"/api/registration-files/{photo.Key}?preview=true")" alt="@($"Fotografia da localização: {photo.Name}")" loading="lazy" />@photo.Name</a><span>@((photo.Length/1024d).ToString("N0")) KB</span><FluentButton OnClick="()=>pending=photo" Disabled="ReadOnly">Remover fotografia</FluentButton></div>}</div>
+@if(pending is not null){<div class="confirmation" role="alert"><p>Remover a fotografia @pending.Name deste cadastro? O arquivo será preservado.</p><FluentButton OnClick="()=>{Record.Planning.Photos.Remove(pending);pending=null;}">Confirmar remoção da fotografia</FluentButton><FluentButton OnClick="()=>pending=null">Cancelar</FluentButton></div>}
+@code{
+ [Parameter]public EventCallback Changed{get;set;}
+ string lastSnapshot="";
+ protected override async Task OnAfterRenderAsync(bool firstRender){var snapshot=PortalJson.Serialize(Record.Planning);if(firstRender){lastSnapshot=snapshot;return;}if(snapshot!=lastSnapshot){lastSnapshot=snapshot;await Changed.InvokeAsync();}}
+
+ [Parameter]public PortalRecord Record{get;set;}=null!;
+ [Parameter]public bool ReadOnly{get;set;}
+ [Parameter]public EventCallback<bool> UploadingChanged{get;set;}
+ static readonly string[] Assessments=["Não avaliado","Sim","Não"];
+ bool uploading;string?error;PortalAttachment?pending;
+ async Task Upload(InputFileChangeEventArgs e){if(uploading)return;uploading=true;await UploadingChanged.InvokeAsync(true);try{using var content=new MultipartFormDataContent();using var stream=e.File.OpenReadStream(20*1024*1024);content.Add(new StreamContent(stream),"file",e.File.Name);content.Add(new StringContent("true"),"photo");Record.Planning.Photos.Add(await Api.Send<PortalAttachment>("api/registration-files",content));error=null;}catch(Exception ex){error=ex.Message;}finally{uploading=false;await UploadingChanged.InvokeAsync(false);}}
+}

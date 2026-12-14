@@ -1,0 +1,30 @@
+@inject PortalApiClient Api
+<section class="documentation-editor">
+ <div class="section-toolbar"><div><h2>Documentação</h2><p>Documentos técnicos e suas revisões.</p></div><FluentButton OnClick="Add" Disabled="ReadOnly">Adicionar documento</FluentButton></div>
+ @if(Record.Documents.Count==0){<p class="empty-inline">Nenhum documento associado.</p>}
+ @foreach(var document in Record.Documents){<section class="document-row" @key="document.Id">@if(document.ImportedLegacy&&(document.Number.Length==0||document.Type.Length==0)){<p class="review-warning">Documento do cadastro anterior preservado. Complete o número e o tipo quando disponíveis.</p>}<div class="register-grid">
+ <FluentTextInput Label="Número do documento" @bind-Value="document.Number" @bind-Value:after="()=>Touch(document)" Width="100%" Disabled="ReadOnly" />
+ <FluentSelect TOption="string" TValue="string" Label="Tipo de documento" Items="Catalog.DocumentTypes" @bind-Value="document.Type" @bind-Value:after="()=>Touch(document)" Width="100%" Disabled="ReadOnly" />
+ <FluentTextInput Label="Revisão" @bind-Value="document.Revision" @bind-Value:after="()=>Touch(document)" Width="100%" Disabled="ReadOnly" />
+ <FluentTextInput Label="Descrição (opcional)" @bind-Value="document.Description" @bind-Value:after="()=>Touch(document)" Width="100%" Disabled="ReadOnly" />
+ </div><div class="document-footer"><span>Atualização: @InstrumentDetailsPresentation.Date(document.UpdatedAt)</span>@if(document.File is {} file){<a href="@($"/api/registration-files/{file.Key}?preview=true")" target="_blank" rel="noopener">Visualizar @file.Name</a>}
+ @if(!ReadOnly){<label class="file-picker">@(document.File is null?"Anexar arquivo":"Substituir arquivo")<InputFile OnChange="e=>UploadDocument(e,document)" accept=".png,.jpg,.jpeg,.pdf,.txt,.csv,.docx,.xlsx" disabled="@(uploading||ReadOnly)" /></label><FluentButton OnClick="()=>removeDocument=document.Id">Remover documento</FluentButton>}</div>
+ @if(removeDocument==document.Id){<div class="confirmation" role="alert"><p>Remover o documento @document.Number deste instrumento? O arquivo físico será preservado.</p><FluentButton OnClick="()=>{Record.Documents.Remove(document);Record.DocumentNumber=Record.DocumentType=string.Empty;removeDocument=null;}">Confirmar remoção do documento</FluentButton><FluentButton OnClick="()=>removeDocument=null">Cancelar</FluentButton></div>}
+ </section>}
+ </section>
+ @if(error is not null){<p role="alert" class="validation-error">@error</p>}
+ @if(uploading){<p role="status">Enviando arquivo… Aguarde antes de salvar.</p>}
+@code{
+ [Parameter]public EventCallback Changed{get;set;}
+ string lastSnapshot="";
+ protected override async Task OnAfterRenderAsync(bool firstRender){var snapshot=PortalJson.Serialize(Record.Documents);if(firstRender){lastSnapshot=snapshot;return;}if(snapshot!=lastSnapshot){lastSnapshot=snapshot;await Changed.InvokeAsync();}}
+
+ [Parameter]public PortalRecord Record{get;set;}=null!;
+ [Parameter]public ActionCatalog Catalog{get;set;}=ActionCatalog.Defaults();
+ [Parameter]public bool ReadOnly{get;set;}
+ [Parameter]public EventCallback<bool> UploadingChanged{get;set;}
+ Guid?removeDocument;bool uploading;string?error;
+ void Add()=>Record.Documents.Add(new(){UpdatedAt=DateTimeOffset.UtcNow});
+ void Touch(InstrumentDocument d)=>d.UpdatedAt=DateTimeOffset.UtcNow;
+ async Task UploadDocument(InputFileChangeEventArgs e,InstrumentDocument d){if(uploading)return;uploading=true;await UploadingChanged.InvokeAsync(true);try{using var content=new MultipartFormDataContent();using var stream=e.File.OpenReadStream(20*1024*1024);content.Add(new StreamContent(stream),"file",e.File.Name);d.File=await Api.Send<PortalAttachment>("api/registration-files",content);Touch(d);error=null;}catch(Exception ex){error=ex.Message;}finally{uploading=false;await UploadingChanged.InvokeAsync(false);}}
+}

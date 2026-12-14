@@ -1,0 +1,55 @@
+@using InstrumentPortal.Client.Components
+<section class="alarm-editor compact-alarm @(Alarm.Enabled?"is-enabled":"")">
+ <button type="button" class="alarm-summary" aria-expanded="@(Expanded.ToString().ToLowerInvariant())" @onclick="()=>ExpandedChanged.InvokeAsync(!Expanded)"><strong>@(Alarm.Code.Length>0?Alarm.Code:"Novo alarme")</strong><span>@Alarm.Description</span><span>SP: @(Alarm.SetPointValue.Length>0?Alarm.SetPointValue+" "+Alarm.EngineeringUnit:Alarm.SetPoint)</span><span>@Alarm.Actions.Count ações</span><span class="state-label">@(Alarm.Enabled?"Habilitado":"Desabilitado")</span><span aria-hidden="true">@(Expanded?"−":"+")</span></button>
+ @if(Expanded||hasOpened){<div class="alarm-body" hidden="@(!Expanded)">
+ <div class="editor-tools"><FluentCheckbox Label="Habilitar alarme" Value="Alarm.Enabled" ValueChanged="Toggle" Disabled="ReadOnly" /><FluentButton OnClick="()=>confirmAlarm=true" Disabled="ReadOnly">Remover alarme</FluentButton></div>
+ <div class="register-grid">
+ <FluentTextInput Label="Código do alarme" @bind-Value="Alarm.Code" Width="100%" Disabled="ReadOnly" />
+ <FluentTextInput Label="Descrição do alarme" @bind-Value="Alarm.Description" Width="100%" Disabled="ReadOnly" />
+ <FluentTextInput Label="SET-POINT — valor numérico" @bind-Value="Alarm.SetPointValue" Placeholder="12,5" Width="100%" Disabled="ReadOnly" />
+ <FluentTextInput Label="Unidade de engenharia" @bind-Value="Alarm.EngineeringUnit" Placeholder="bar, %, °C, m³/h" Width="100%" Disabled="ReadOnly" />
+ </div>
+ @if(Alarm.SetPointValue.Length==0&&Alarm.SetPoint.Length>0){<p class="review-warning">Valor anterior preservado: @Alarm.SetPoint. Informe um número e uma unidade apenas para substituí-lo.</p>}
+ @if(!Alarm.Enabled){<p>Configuração preservada. Este alarme não participa da matriz.</p>}
+ <div class="section-toolbar"><h3>Ações relacionadas</h3><FluentButton OnClick="NewAction" Disabled="@(ReadOnly||Alarm.Actions.Count>=50)">Adicionar ação</FluentButton></div>
+ @if(Alarm.Actions.Count==0){<p class="empty-inline">Nenhuma ação. Adicione os equipamentos que este alarme deve afetar.</p>}
+ else{<div class="actions-scroll" tabindex="0" aria-label="Ações deste alarme"><table class="simple-table"><thead><tr><th>Equipamento afetado</th><th>Tipo de ação</th><th>Comando</th><th>Descrição</th><th>Operações</th></tr></thead><tbody>
+ @foreach(var action in Alarm.Actions){<tr @key="action.Id"><td>@action.Code</td><td>@action.ActionType</td><td>@(action.IsAlarm?"—":action.Operation)</td><td>@action.Description @if(RegistrationCompatibility.CommandWarning(action) is {} warning){<span class="review-warning">@warning</span>}</td><td class="row-operations"><FluentButton OnClick="()=>Edit(action,false)" Disabled="ReadOnly">Editar</FluentButton><FluentButton OnClick="()=>Edit(action,true)">Detalhes</FluentButton><FluentButton OnClick="()=>pendingRemove=action" Disabled="ReadOnly">Remover</FluentButton></td></tr>}
+ </tbody></table></div>}
+ @if(editing is not null){<section class="action-inline" aria-label="Editor de ação"><h3>@(details?"Detalhes da ação":"Editar ação")</h3><div class="register-grid">
+ <FluentSelect TOption="PortalEquipment" TValue="string" Label="Equipamento afetado" Items="Options" OptionText="@(e=>e.Display)" OptionValue="@(e=>e.Code)" @bind-Value="editing.Code" Width="100%" Disabled="details" Placeholder="Selecione o equipamento" />
+ <FluentSelect TOption="string" TValue="string" Label="Tipo de ação" Items="Catalog.Types" @bind-Value="editing.ActionType" Width="100%" Disabled="details" />
+ @if(!editing.IsAlarm){<FluentSelect TOption="string" TValue="string" Label="Comando" Items="Catalog.Actions" @bind-Value="editing.Operation" Width="100%" Disabled="details" /><FluentTextInput Label="Descrição da ação" @bind-Value="editing.Description" Width="100%" Disabled="details" />}
+ </div>
+ @if(RegistrationCompatibility.CommandWarning(editing) is {} notice){<p class="review-warning" role="status">@notice</p>}
+ @if(localError is not null){<p class="validation-error" role="alert">@localError</p>}
+ <div class="editor-tools">@if(!details){<FluentButton OnClick="Apply" Appearance="ButtonAppearance.Primary">Aplicar ação</FluentButton>}<FluentButton OnClick="Close">@(details?"Fechar detalhes":"Cancelar edição")</FluentButton></div></section>}
+ @if(pendingRemove is not null){<div class="confirmation" role="alert"><p>Remover a ação de <strong>@pendingRemove.Code</strong>? O vínculo de @Alarm.Code com @pendingRemove.ActionType @pendingRemove.Operation será removido após salvar. Outros alarmes serão preservados.</p><FluentButton OnClick="RemoveAction">Confirmar remoção da ação</FluentButton><FluentButton OnClick="()=>pendingRemove=null">Cancelar</FluentButton></div>}
+ @if(confirmAlarm){<div class="confirmation" role="alert"><p>@(disable?"Desabilitar":"Remover") @Alarm.Code? @Alarm.Actions.Count vínculos deixarão de participar da matriz após salvar.@(disable?" As configurações serão mantidas.":"")</p><FluentButton OnClick="ConfirmAlarm">Confirmar @(disable?"desativação":"remoção do alarme")</FluentButton><FluentButton OnClick="()=>{confirmAlarm=false;disable=false;}">Cancelar</FluentButton></div>}
+ </div>}
+</section>
+@code{
+ [Parameter]public EventCallback Changed{get;set;}
+ string lastSnapshot="";
+ protected override async Task OnAfterRenderAsync(bool firstRender){var snapshot=PortalJson.Serialize(Alarm);if(firstRender){lastSnapshot=snapshot;return;}if(snapshot!=lastSnapshot){lastSnapshot=snapshot;await Changed.InvokeAsync();}}
+
+ [Parameter,EditorRequired]public PortalAlarm Alarm{get;set;}=null!;
+ [Parameter]public ActionCatalog Catalog{get;set;}=ActionCatalog.Defaults();
+ [Parameter]public List<PortalEquipment> Equipment{get;set;}=[];
+ [Parameter]public bool Expanded{get;set;}
+ [Parameter]public EventCallback<bool> ExpandedChanged{get;set;}
+ [Parameter]public EventCallback Remove{get;set;}
+ [Parameter]public EventCallback<bool> EditorOpen{get;set;}
+ [Parameter]public bool ReadOnly{get;set;}
+ bool hasOpened;
+ protected override void OnParametersSet(){if(Expanded)hasOpened=true;}
+ PortalAction? editing,original,pendingRemove;bool details,confirmAlarm,disable;string?localError;
+ IEnumerable<PortalEquipment> Options=>editing is not null&&editing.Code.Length>0&&!Equipment.Any(e=>e.Code==editing.Code)?Equipment.Prepend(new(){Code=editing.Code,Name="Valor do cadastro anterior"}):Equipment;
+ async Task Edit(PortalAction action,bool read){original=action;editing=PortalJson.Clone(action);details=read;localError=null;await EditorOpen.InvokeAsync(!read);}
+ async Task NewAction(){original=null;editing=new();details=false;localError=null;await EditorOpen.InvokeAsync(true);}
+ async Task Close(){editing=original=null;localError=null;await EditorOpen.InvokeAsync(false);}
+ async Task Apply(){if(editing is null)return;if(string.IsNullOrWhiteSpace(editing.Code)||string.IsNullOrWhiteSpace(editing.ActionType)||(!editing.IsAlarm&&(string.IsNullOrWhiteSpace(editing.Operation)||string.IsNullOrWhiteSpace(editing.Description)))){localError="Informe equipamento, tipo, comando e descrição. Para Alarme, bastam equipamento e tipo.";return;}if(editing.IsAlarm)editing.Operation=editing.Description="";if(Alarm.Actions.Any(a=>a!=original&&a.Identity==editing.Identity)){localError="Esta ação já está relacionada ao alarme.";return;}if(original is null)Alarm.Actions.Add(editing);else Alarm.Actions[Alarm.Actions.IndexOf(original)]=editing;await Close();}
+ void Toggle(bool value){if(!value&&Alarm.Enabled){disable=true;confirmAlarm=true;}else Alarm.Enabled=value;}
+ async Task ConfirmAlarm(){if(disable)Alarm.Enabled=false;else await Remove.InvokeAsync();confirmAlarm=disable=false;}
+ void RemoveAction(){Alarm.Actions.Remove(pendingRemove!);pendingRemove=null;}
+}

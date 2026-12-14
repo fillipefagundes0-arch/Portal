@@ -1,0 +1,21 @@
+@page "/cadastro"
+@inject NavigationManager Navigation
+<PageTitle>Cadastrar / editar · Portal</PageTitle>
+<div class="simple-heading"><h1>Cadastrar / editar</h1><p>Escolha o cadastro e a operação que deseja realizar.</p></div>
+<nav class="registration-menus" aria-label="Tipos de cadastro">
+ <div><FluentButton Id="instruments-menu" aria-haspopup="menu">Instrumentos <FluentIcon Value="@(new Icons.Regular.Size16.ChevronDown())" /></FluentButton><FluentMenu Trigger="instruments-menu"><FluentMenuList><FluentMenuItem OnClick="()=>GoInstruments(false)">Cadastrar</FluentMenuItem><FluentMenuItem OnClick="()=>GoInstruments(true)">Editar</FluentMenuItem></FluentMenuList></FluentMenu></div>
+ <div><FluentButton Id="units-menu" aria-haspopup="menu">Unidades <FluentIcon Value="@(new Icons.Regular.Size16.ChevronDown())" /></FluentButton><FluentMenu Trigger="units-menu"><FluentMenuList><FluentMenuItem OnClick="()=>GoUnits(false)">Cadastrar</FluentMenuItem><FluentMenuItem OnClick="()=>GoUnits(true)">Editar</FluentMenuItem></FluentMenuList></FluentMenu></div>
+ <div><FluentButton Id="equipment-menu" aria-haspopup="menu">Equipamentos <FluentIcon Value="@(new Icons.Regular.Size16.ChevronDown())" /></FluentButton><FluentMenu Trigger="equipment-menu"><FluentMenuList><FluentMenuItem OnClick="()=>GoEquipment(false)">Cadastrar</FluentMenuItem><FluentMenuItem OnClick="()=>GoEquipment(true)">Editar</FluentMenuItem></FluentMenuList></FluentMenu></div>
+ <div><FluentButton Id="action-types-menu" aria-haspopup="menu">Tipos de ação <FluentIcon Value="@(new Icons.Regular.Size16.ChevronDown())" /></FluentButton><FluentMenu Trigger="action-types-menu"><FluentMenuList><FluentMenuItem OnClick="()=>GoCatalog(true)">Cadastrar / consultar</FluentMenuItem></FluentMenuList></FluentMenu></div>
+ <div><FluentButton Id="actions-menu" aria-haspopup="menu">Ações <FluentIcon Value="@(new Icons.Regular.Size16.ChevronDown())" /></FluentButton><FluentMenu Trigger="actions-menu"><FluentMenuList><FluentMenuItem OnClick="()=>GoCatalog(false)">Cadastrar / consultar</FluentMenuItem></FluentMenuList></FluentMenu></div>
+ <div><FluentButton Id="document-types-menu" aria-haspopup="menu">Tipos de documento <FluentIcon Value="@(new Icons.Regular.Size16.ChevronDown())" /></FluentButton><FluentMenu Trigger="document-types-menu"><FluentMenuList><FluentMenuItem OnClick="GoDocuments">Cadastrar / consultar</FluentMenuItem></FluentMenuList></FluentMenu></div>
+</nav>
+@code {
+ void GoInstruments(bool edit)=>Navigation.NavigateTo(edit?"/cadastro/editar":"/cadastro/instrumento");
+ void GoCatalog(bool types)=>Navigation.NavigateTo(types?"/cadastro/acoes?tipo=type":"/cadastro/acoes?tipo=action");
+ void GoEquipment(bool edit)=>Navigation.NavigateTo(edit?"/equipamentos?modo=editar":"/equipamentos");
+ void GoDocuments()=>Navigation.NavigateTo("/cadastro/acoes?tipo=document-type");
+ void GoUnits(bool edit)=>Navigation.NavigateTo(edit?"/unidades?modo=editar":"/unidades");
+}
+
+

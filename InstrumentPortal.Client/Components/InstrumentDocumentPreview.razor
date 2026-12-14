@@ -1,0 +1,20 @@
+@using static InstrumentPortal.Client.InstrumentDetailsPresentation
+@inject HttpClient Http
+<FluentDialog @ref="dialog" Modal="true" PreventDismissOnEscape="false" aria-labelledby="document-preview-title" Style="width:min(900px,95vw)">
+ <FluentDialogBody><section class="document-preview"><div class="details-section-title"><h2 id="document-preview-title">@File.Name</h2><FluentButton OnClick="Close">Fechar documento</FluentButton></div>
+ @if(loading){<p role="status">Abrindo documento…</p>}
+ else if(error is not null){<p role="alert">@error</p>}
+ else if(text is not null){<pre class="document-preview-text" tabindex="0" aria-label="Conteúdo do documento">@text</pre>@if(truncated){<p class="detail-muted">Prévia limitada a 100 mil caracteres. Baixe o arquivo para consultar o conteúdo completo.</p>}}
+ else if(File.ContentType.StartsWith("image/")){<img class="document-preview-image" src="@FileUrl(File,true)" alt="@File.Name" />}
+ else if(File.ContentType=="application/pdf"){<iframe class="document-preview-frame" src="@FileUrl(File,true)" title="@($"Documento {File.Name}")"></iframe><p class="detail-muted">Se o navegador não oferecer visualização de PDF, use o download.</p>}
+ else{<p>Este formato requer um aplicativo próprio. Baixe o documento para abri-lo.</p>}
+ <div class="detail-file-links"><a href="@FileUrl(File)">Baixar arquivo original</a></div></section></FluentDialogBody>
+</FluentDialog>
+@code{
+ [Parameter,EditorRequired]public PortalAttachment File{get;set;}=null!;
+ [Parameter]public EventCallback Closed{get;set;}
+ FluentDialog?dialog;bool loading=true,truncated;string?text,error;
+ protected override async Task OnInitializedAsync(){try{if(File.ContentType.StartsWith("text/")){using var response=await Http.GetAsync(FileUrl(File,true),HttpCompletionOption.ResponseHeadersRead);response.EnsureSuccessStatusCode();await using var stream=await response.Content.ReadAsStreamAsync();using var reader=new System.IO.StreamReader(stream);var buffer=new char[100001];var length=await reader.ReadBlockAsync(buffer,0,buffer.Length);truncated=length>100000;text=new string(buffer,0,Math.Min(length,100000));}}catch(Exception){error="Não foi possível abrir o arquivo. Verifique sua sessão e tente novamente.";}finally{loading=false;}}
+ protected override async Task OnAfterRenderAsync(bool firstRender){if(firstRender&&dialog is not null)await dialog.ShowAsync();}
+ async Task Close(){if(dialog is not null)await dialog.HideAsync();await Closed.InvokeAsync();}
+}

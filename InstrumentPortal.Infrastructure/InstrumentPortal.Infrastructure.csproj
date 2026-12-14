@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <ItemGroup>
+  <ProjectReference Include="../InstrumentPortal.Application/InstrumentPortal.Application.csproj" />
+  <PackageReference Include="Neo4j.Driver" Version="6.5.1" />
+  <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+  <PackageReference Include="ClosedXML" Version="0.105.1" />
+  <PackageReference Include="PDFsharp" Version="6.2.4" />
+  <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+  <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  <Content Include="Schema/*.cypher" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  <Content Include="Fonts/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+ </ItemGroup>
+</Project>

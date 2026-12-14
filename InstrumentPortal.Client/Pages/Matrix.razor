@@ -1,0 +1,57 @@
+@page "/matrix"
+@using InstrumentPortal.Client.Components
+@inject PortalApiClient Api
+<PageTitle>Causa e efeito · Portal</PageTitle>
+@if(ReturnRecord is {} rid){<FluentAnchorButton Href="@($"/cadastro/{rid}")">Voltar ao cadastro do instrumento</FluentAnchorButton>}
+<section class="matrix-page @(expanded?"is-expanded":"")" @onkeydown="HandleKey">
+ <div class="mx-heading"><div><h1>Causa e efeito</h1><p>Consulte as relações cadastradas.</p></div><FluentButton OnClick="()=>expanded=!expanded">@(expanded?"Sair da tela cheia (Esc)":"Expandir matriz")</FluentButton></div>
+ <form class="mx-filters" @onsubmit="Load" @onsubmit:preventDefault>
+  <FluentTextInput Label="Unidade" @bind-Value="unit" @bind-Value:after="FiltersChanged" Placeholder="U-301" Width="100%" Disabled="busy" />
+  <FluentTextInput Label="Equipamento" @bind-Value="equipment" @bind-Value:after="FiltersChanged" Placeholder="C-30101" Width="100%" Disabled="busy" />
+  <FluentTextInput Label="TAG do instrumento" @bind-Value="tag" @bind-Value:after="FiltersChanged" Placeholder="PI_301001" Width="100%" Disabled="busy" />
+  <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="@(busy||!HasFilter)">Consultar</FluentButton>
+  <FluentButton OnClick="Clear" Disabled="busy">Limpar</FluentButton>
+ </form>
+ <details class="mx-extra"><summary>Refinar causas e efeitos</summary><div class="mx-advanced">
+  <FluentTextInput Label="Buscar causa" @bind-Value="causeQuery" @bind-Value:after="FiltersChanged" Width="100%" />
+  <FluentTextInput Label="Buscar efeito" @bind-Value="effectQuery" @bind-Value:after="FiltersChanged" Width="100%" />
+  <FluentCheckbox @bind-Value="relatedCauses" @bind-Value:after="FiltersChanged">Somente causas relacionadas</FluentCheckbox>
+  <FluentCheckbox @bind-Value="relatedEffects" @bind-Value:after="FiltersChanged">Somente efeitos relacionados</FluentCheckbox>
+  <FluentCheckbox @bind-Value="relatedCells" @bind-Value:after="FiltersChanged">Somente interseções relacionadas</FluentCheckbox>
+ </div></details>
+ @if(error is not null){<FluentMessageBar Intent="MessageBarIntent.Error">@error</FluentMessageBar>}
+ @if(busy){<div class="simple-empty" role="status">Montando tabela…</div>}
+ else if(matrix is not null&&matrix.Causes.Count>0&&matrix.Effects.Count>0){
+  <div class="mx-toolbar" aria-label="Navegação da matriz">
+   <FluentButton OnClick="()=>SetZoom(zoom-10)" Disabled="@(zoom<=50)">−</FluentButton><span aria-live="polite">@zoom%</span><FluentButton OnClick="()=>SetZoom(zoom+10)" Disabled="@(zoom>=150)">+</FluentButton>
+   <FluentButton OnClick="()=>SetZoom(100)">100%</FluentButton><FluentButton OnClick="Fit">Ajustar à largura</FluentButton>
+   <label>Densidade <select @bind="density"><option>Compacta</option><option>Normal</option><option>Detalhada</option></select></label>
+   <FluentButton OnClick="Start">Ir ao início</FluentButton><span class="mx-count">@matrix.Causes.Count causas · @matrix.Effects.Count efeitos · @matrix.Cells.Count relações</span>
+  </div>
+  <div class="mx-workspace"><VirtualMatrix @ref="grid" Data="matrix" Zoom="zoom" Density="density" RelatedCells="relatedCells" Selected="Select" />
+   @if(selectedCause is not null&&selectedEffect is not null){<aside class="mx-details" aria-label="Detalhes da seleção"><div class="mx-detail-title"><h2>Detalhes</h2><FluentButton OnClick="CloseSelection">Fechar</FluentButton></div><p>Linha @selection!.Row · coluna @selection.Column</p><dl><dt>TAG do instrumento</dt><dd>@selectedCause.Instrument</dd><dt>Unidade</dt><dd>@selectedCause.Unit</dd><dt>Equipamento</dt><dd>@(string.IsNullOrWhiteSpace(selectedCause.Equipment)?"Não informado":selectedCause.Equipment)</dd><dt>Causa / condição</dt><dd><strong>@selectedCause.Code</strong><br/>@selectedCause.Description</dd><dt>Efeito / ação</dt><dd><strong>@selectedEffect.DisplayCode</strong><br/>@selectedEffect.ActionType @selectedEffect.Operation<br/>@selectedEffect.Description</dd><dt>Interseção</dt><dd>@(IsLinked?"● Relação cadastrada":"— Sem relação cadastrada")</dd></dl></aside>}
+  </div>
+  <div class="mx-footer"><span>● Relação cadastrada &nbsp; — Sem relação cadastrada</span><span>@(selection is null?"Setas para navegar · Home / End · Ctrl + Home / End":$"Seleção: linha {selection.Row}, coluna {selection.Column}")</span></div>
+  @if(fitLimited){<small role="status">Zoom mínimo de 50%. Use a rolagem horizontal para consultar as demais colunas.</small>}
+ }else if(searched){<div class="simple-empty"><h2>Nenhuma interseção disponível</h2><p>Confira os filtros. Causas sem ações cadastradas não formam uma tabela.</p></div>}
+ else{<div class="simple-empty"><h2>O que você deseja consultar?</h2><p>Preencha unidade, equipamento ou TAG e clique em Consultar.</p></div>}
+</section>
+@code {
+ [SupplyParameterFromQuery(Name="tag")]public string? InitialTag{get;set;}
+ [SupplyParameterFromQuery(Name="record")]public Guid? ReturnRecord{get;set;}
+ string?loadedTag;
+ protected override async Task OnParametersSetAsync(){if(!string.IsNullOrWhiteSpace(InitialTag)&&loadedTag!=InitialTag){loadedTag=InitialTag;tag=InitialTag;await Load();}}
+
+ string unit="",equipment="",tag="",causeQuery="",effectQuery="",density="Normal";string?error;bool busy,searched,expanded,relatedCauses,relatedEffects,relatedCells,fitLimited;int zoom=100;SimpleMatrix?matrix;VirtualMatrix?grid;VirtualMatrix.MatrixSelection?selection;SimpleMatrixCause?selectedCause;SimpleMatrixEffect?selectedEffect;
+ bool HasFilter=>!string.IsNullOrWhiteSpace(unit)||!string.IsNullOrWhiteSpace(equipment)||!string.IsNullOrWhiteSpace(tag);
+ bool IsLinked=>matrix!.Cells.Any(c=>c.CauseId==selection!.CauseId&&c.EffectCode==selection.EffectCode);
+ void FiltersChanged(){matrix=null;CloseSelection();error=null;searched=false;}
+ void Clear(){unit=equipment=tag=causeQuery=effectQuery="";relatedCauses=relatedEffects=relatedCells=false;FiltersChanged();}
+ void CloseSelection(){selection=null;selectedCause=null;selectedEffect=null;}
+ void Select(VirtualMatrix.MatrixSelection value){selection=value;selectedCause=matrix!.Causes.First(c=>c.Id==value.CauseId);selectedEffect=matrix.Effects.First(c=>c.Code==value.EffectCode);}
+ void HandleKey(KeyboardEventArgs e){if(e.Key=="Escape")expanded=false;}
+ void SetZoom(int value){zoom=Math.Clamp(value,50,150);fitLimited=false;}
+ async Task Fit(){if(grid is not null){zoom=await grid.Fit();fitLimited=zoom==50;}}
+ async Task Start(){if(grid is not null)await grid.Start();}
+ async Task Load(){FiltersChanged();if(!HasFilter){error="Preencha unidade, equipamento ou TAG para consultar.";return;}busy=true;try{matrix=await Api.Get<SimpleMatrix>($"api/matrix?unit={Uri.EscapeDataString(unit.Trim())}&equipment={Uri.EscapeDataString(equipment.Trim())}&tag={Uri.EscapeDataString(tag.Trim())}&cause={Uri.EscapeDataString(causeQuery.Trim())}&effect={Uri.EscapeDataString(effectQuery.Trim())}&relatedCauses={relatedCauses}&relatedEffects={relatedEffects}&relatedCells={relatedCells}");searched=true;}catch(Exception ex){error=ex.Message;}finally{busy=false;}}
+}

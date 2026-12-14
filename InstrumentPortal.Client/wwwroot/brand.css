@@ -1,0 +1,41 @@
+/* Industrial identity inspired by Petrobras: green navigation, yellow signature. */
+:root,body{
+ --portal-green:#006b3f;--portal-green-dark:#004d30;--portal-yellow:#ffcc00;
+ --colorBrandBackground:#006b3f;--colorBrandBackgroundHover:#005a35;--colorBrandBackgroundPressed:#00472b;
+ --colorBrandBackgroundSelected:#005a35;--colorBrandBackground2:#e8f3ec;--colorBrandBackground2Hover:#d4e9dc;
+ --colorBrandForeground1:#00643b;--colorBrandForeground2:#00643b;
+ --colorBrandForegroundLink:#00643b;--colorBrandForegroundLinkHover:#004d30;--colorBrandForegroundLinkSelected:#004d30;
+ --colorBrandStroke1:#007a48;--colorBrandStroke2:#86b69c;--colorCompoundBrandBackground:#006b3f;
+ --colorCompoundBrandBackgroundHover:#005a35;--colorCompoundBrandBackgroundPressed:#00472b;
+ --colorCompoundBrandForeground1:#006b3f;--colorCompoundBrandStroke:#006b3f;
+ color:#243a32;background:#f3f6f3;accent-color:#006b3f;caret-color:#006b3f;
+}
+a{color:#00643b}::selection{background:#ffe575;color:#183b29}
+:focus-visible{outline-color:#007a48!important}*{scrollbar-color:#92ab9d #eef3ef}
+.app-header{background:#006b3f;border-bottom:4px solid #ffcc00;color:#fff;padding:0 28px;gap:20px}
+.app-brand{display:flex;align-items:center;gap:14px;color:#fff;font-size:19px;letter-spacing:-.3px}
+.app-brand::before{content:'';display:block;width:8px;height:28px;background:#ffcc00;flex-shrink:0}
+.app-user{color:#e0eee6}.app-header fluent-button{--colorNeutralBackground1:transparent;--colorNeutralForeground1:#fff;--colorNeutralStroke1:#90b8a1;--colorNeutralBackground1Hover:#005a35;--colorNeutralBackground1Pressed:#00472b}
+.main-nav{background:#fff;border-color:#d8e3db;padding-top:28px}
+.main-nav a{color:#435c4e;border-radius:4px;font-weight:500}
+.main-nav a.active{color:#004d30;background:#e4f0e8;font-weight:700;box-shadow:inset 0 -2px #006b3f}
+.main-nav a:hover{color:#004d30;background:#edf4ef}.main-nav a:last-child{margin-top:24px;border-top:1px solid #e1e9e3;border-radius:0;padding-top:20px}
+.simple-content{color:#243a32}.simple-heading h1,.registration-summary h1,.details-title h1{color:#164b32;letter-spacing:-.6px}
+.simple-heading p,.user-note,.user-role-description,.user-password-rule p{color:#53685b}
+.simple-search{background:#fff;padding:20px;border:1px solid #d8e3db;border-radius:6px}
+.simple-table{font-variant-numeric:tabular-nums}.simple-table th{background:#eaf1ec;color:#304f3d;border-color:#d5e2d8;font-size:12px;letter-spacing:.2px}.simple-table td{border-color:#e3eae5}.simple-table tbody tr:hover{background:#f1f7f3}
+fieldset,.user-create,.alarm-editor,.matrix-selection{border-color:#d2dfd6}.alarm-editor.is-enabled{border-color:#6fa489}
+.registration-tabs button[aria-selected=true],.details-tabs button[aria-selected=true]{color:#00643b;border-bottom-color:#006b3f}
+.registration-summary,.details-header,.details-sticky{--ds-bg:#fff}.details-info-card,.planning-group{--ds-subtle:#edf3ee}
+.login-panel{border-top:5px solid #006b3f}.login-panel h1{color:#164b32}
+@media(max-width:700px){.app-header{padding:0 16px;gap:12px}.app-brand{font-size:16px;gap:10px}.app-brand::before{height:24px;width:6px}}
+@media(max-width:600px){.portal-shell,.portal-shell:has(:is(.registration-workspace,.instrument-sheet)){grid-template-columns:minmax(0,1fr)}.portal-shell>.main-nav,.portal-shell:has(:is(.registration-workspace,.instrument-sheet))>.main-nav{position:static;height:auto;min-height:0;flex-direction:row;flex-wrap:wrap;gap:4px;padding:8px 12px;border-right:0;border-bottom:1px solid #d8e3db;overflow:visible}.portal-shell>.main-nav a{flex:1 1 auto;text-align:center;padding:10px 8px;font-size:12px}.main-nav a:last-child{margin:0;border-top:0}.portal-shell>.simple-content{padding:24px 16px 40px}.simple-search{padding:16px}}
+/* Mandatory password change: a focused, single task dialog. */
+.password-gate{min-height:100vh;background:#edf3ee;padding:28px}.password-portal-name{color:#006b3f;font-size:18px;font-weight:650}.password-dialog{width:min(540px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:32px;border:0;border-top:5px solid #006b3f;border-radius:12px;box-shadow:0 18px 60px #173c2926}.password-dialog::backdrop{background:#173c2938}.password-form{max-width:540px}.password-heading{display:flex;gap:12px;align-items:center;color:#006b3f}.password-heading h1{font-size:25px;line-height:1.25;letter-spacing:-.4px;margin:0}.password-intro{font-size:14px;color:#4b6255;line-height:1.6;margin:14px 0}.password-identity{font-size:13px;color:#53685b;margin:0 0 24px;padding-bottom:18px;border-bottom:1px solid #dbe5de}.password-identity strong{color:#243a32;margin-left:6px}.password-form fieldset{border:0;background:transparent;margin:0;padding:0;display:flex;flex-direction:column;gap:20px}.password-form fluent-field{margin:0}.password-new p{font-size:12px;color:#53685b;line-height:1.5;margin:8px 0 0}.password-next{display:flex;align-items:flex-start;gap:8px;margin:22px 0 18px;color:#53685b}.password-next fluent-icon{flex-shrink:0;margin-top:3px}.password-next p{font-size:12px;line-height:1.5;margin:0}.password-submit{width:100%;min-height:40px}.password-exit{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:20px;margin-top:24px;border-top:1px solid #dbe5de;font-size:12px;color:#53685b}.password-form [role=alert]{margin-bottom:18px}@media(max-width:600px){.password-dialog{padding:24px 20px}.password-heading h1{font-size:22px}.password-gate{padding:20px}.password-exit{flex-wrap:wrap}.password-form fieldset{gap:18px}}
+/* Padding belongs to the slotted content, not the Fluent custom-element host. */
+.password-dialog{padding:0;border:0;box-shadow:none}
+.password-dialog::part(dialog){width:min(600px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);padding:0;border:0;border-top:5px solid #006b3f;border-radius:12px;overflow:auto;box-shadow:0 18px 60px #173c2926}
+.password-dialog-content{padding:32px;width:100%;box-sizing:border-box}
+.password-dialog-content .password-form{width:100%;max-width:none;margin:0}
+.password-dialog-content .password-exit{width:100%}
+@media(max-width:600px){.password-dialog{padding:0}.password-dialog-content{padding:24px 20px}}

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <OutputType>Exe</OutputType>
+  <AssemblyName>Portal</AssemblyName>
+  <PublishSingleFile>true</PublishSingleFile>
+  <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  <DebugType>none</DebugType>
+ </PropertyGroup>
+ <ItemGroup Condition="Exists('$(PortalPayload)')">
+  <EmbeddedResource Include="$(PortalPayload)" LogicalName="Portal.Payload.zip" />
+ </ItemGroup>
+</Project>

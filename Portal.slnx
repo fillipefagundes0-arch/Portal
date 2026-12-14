@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="Portal.Windows/Portal.Windows.csproj" />
+  <Project Path="InstrumentPortal.Api/InstrumentPortal.Api.csproj" />
+  <Project Path="InstrumentPortal.Application/InstrumentPortal.Application.csproj" />
+  <Project Path="InstrumentPortal.Client/InstrumentPortal.Client.csproj" />
+  <Project Path="InstrumentPortal.Domain/InstrumentPortal.Domain.csproj" />
+  <Project Path="InstrumentPortal.Infrastructure/InstrumentPortal.Infrastructure.csproj" />
+  <Project Path="InstrumentPortal.Shared/InstrumentPortal.Shared.csproj" />
+  <Project Path="InstrumentPortal.Tests/InstrumentPortal.Tests.csproj" />
+</Solution>

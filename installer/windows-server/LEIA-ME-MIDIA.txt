@@ -1,0 +1,15 @@
+Docker Engine offline para Ubuntu Server 24.04 LTS amd64.
+Esta midia deve ser montada na VM Linux, nunca executada no Windows Server.
+
+Na VM:
+  sudo mkdir -p /mnt/docker-offline
+  sudo mount -o ro /dev/sr0 /mnt/docker-offline
+  cd /mnt/docker-offline
+  sudo bash instalar-docker-offline.sh
+
+O dispositivo pode ser /dev/sr1 se houver mais de uma unidade de DVD.
+Use lsblk -f para localizar a midia de rotulo PORTAL_DOCKER.
+O instalador verifica os hashes e nao acessa a internet.
+Os pacotes foram obtidos dos repositorios oficiais Ubuntu e Docker.
+O inventario de versoes esta em versoes-pacotes.tsv.
+O portal e os dados Neo4j nao fazem parte desta midia de instalacao do Docker.

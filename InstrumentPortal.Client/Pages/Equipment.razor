@@ -1,0 +1,28 @@
+@page "/equipamentos"
+@inject PortalApiClient Api
+@inject RegistrationDraft Draft
+<PageTitle>Equipamentos · Portal</PageTitle>
+<FluentLink Href="/cadastro">Cadastrar / editar</FluentLink>
+@if(Draft.ReturnUrl(Api.User?.Id) is {} returnUrl){<div class="unit-actions"><FluentAnchorButton Href="@returnUrl">Voltar ao instrumento</FluentAnchorButton></div>}
+<div class="simple-heading"><h1>@(EditMode?"Editar equipamento":"Cadastrar equipamento")</h1><p>@(EditMode?"Escolha um equipamento na lista para editar.":"Cadastre o equipamento e a unidade à qual ele pertence.")</p></div>
+@if(error is not null){<FluentMessageBar Intent="MessageBarIntent.Error">@error</FluentMessageBar>}
+@if(message is not null){<FluentMessageBar Intent="MessageBarIntent.Success">@message</FluentMessageBar>}
+@if(loading){<p role="status">Carregando equipamentos…</p>}
+else{
+ @if(Api.CanEdit&&(!EditMode||editing)){<form @onsubmit="Save" @onsubmit:preventDefault><fieldset disabled="@busy"><legend>@(editing?"Editar equipamento":"Novo equipamento")</legend><div class="register-grid">
+  <FluentTextInput Label="TAG / código do equipamento" Placeholder="C-21101 ou XV_211001" @bind-Value="draft.Code" Required="true" Disabled="@(busy||editing)" Width="100%" />
+  <FluentTextInput Label="Descrição do equipamento" Placeholder="Compressor principal" @bind-Value="draft.Name" Required="true" Width="100%" />
+  <FluentSelect TOption="PortalUnit" TValue="string" Label="Unidade" Items="units" OptionText="@(u=>u?.Display??"")" OptionValue="@(u=>u?.Code??"")" @bind-Value="draft.Unit" Required="true" Placeholder="Selecione uma unidade" Width="100%" />
+ </div><div class="unit-actions"><FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="busy">Salvar equipamento</FluentButton>@if(editing){<FluentButton Type="ButtonType.Button" OnClick="New" Disabled="busy">Cancelar edição</FluentButton>}</div></fieldset></form>}
+ @if(items.Count==0){<div class="simple-empty"><h2>Nenhum equipamento cadastrado</h2><p>Os códigos já usados nos instrumentos continuam preservados. Cadastre os equipamentos para disponibilizá-los nas listas.</p>@if(EditMode){<FluentAnchorButton Href="/equipamentos">Cadastrar equipamento</FluentAnchorButton>}</div>}
+ else{<div class="table-scroll"><table class="simple-table"><thead><tr><th scope="col">TAG / código</th><th scope="col">Descrição</th><th scope="col">Unidade</th>@if(Api.CanEdit){<th scope="col">Cadastro</th>}</tr></thead><tbody>@foreach(var item in items){<tr><td><strong>@item.Code</strong></td><td>@item.Name</td><td>@item.Unit</td>@if(Api.CanEdit){<td><FluentButton OnClick="()=>Edit(item)" Disabled="busy">Editar</FluentButton></td>}</tr>}</tbody></table></div>}
+}
+@code {
+ [SupplyParameterFromQuery(Name="modo")]public string? Mode{get;set;}
+ bool EditMode=>Mode=="editar";List<PortalEquipment> items=[];List<PortalUnit> units=[];PortalEquipment draft=new();bool loading,busy,editing;string?error,message;
+ protected override async Task OnInitializedAsync(){loading=true;try{units=await Api.Get<List<PortalUnit>>("api/units");await Load();}catch(Exception ex){error=ex.Message;}finally{loading=false;}}
+ async Task Load()=>items=await Api.Get<List<PortalEquipment>>("api/equipment");
+ void Edit(PortalEquipment item){draft=PortalJson.Clone(item);editing=true;error=message=null;}
+ void New(){draft=new();editing=false;}
+ async Task Save(){busy=true;try{var saved=await Api.Post<PortalEquipment>("api/equipment",draft);await Load();New();message=$"Equipamento {saved.Code} salvo. Atualize os equipamentos no cadastro do instrumento para selecioná-lo.";error=null;}catch(Exception ex){error=ex.Message;message=null;}finally{busy=false;}}
+}

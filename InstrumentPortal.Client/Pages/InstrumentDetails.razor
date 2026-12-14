@@ -1,0 +1,45 @@
+@page "/instrumentos/{Id:guid}"
+@using InstrumentPortal.Client.Components
+@using static InstrumentPortal.Client.InstrumentDetailsPresentation
+@inject PortalApiClient Api
+<PageTitle>Detalhes do instrumento · Portal</PageTitle>
+@if(loading){<div class="details-loading" role="status"><FluentSpinner /><p>Carregando ficha do instrumento…</p></div>}
+else if(error is not null){<section class="details-error"><h1>Não foi possível abrir o instrumento</h1><FluentMessageBar Intent="MessageBarIntent.Error">@error</FluentMessageBar><div class="editor-tools"><FluentButton OnClick="Load">Tentar novamente</FluentButton><FluentAnchorButton Href="/">Voltar à busca</FluentAnchorButton></div></section>}
+else if(record is not null){
+ <article class="instrument-sheet">
+ <div class="details-sticky"><header class="details-header"><div class="details-title"><div><a class="details-back" href="/">Voltar à busca</a><h1>@Display(record.Tag)</h1><p>@Display(record.Name)</p></div><div class="details-header-actions">@if(Api.CanEdit){<FluentAnchorButton Href="@($"/cadastro/{record.Id}")"><FluentIcon Value="@(new Icons.Regular.Size16.Edit())" /> Editar instrumento</FluentAnchorButton>}<FluentAnchorButton Href="@($"/matrix?tag={Uri.EscapeDataString(record.Tag)}")" Appearance="ButtonAppearance.Primary"><FluentIcon Value="@(new Icons.Regular.Size16.Table())" /> Ver na matriz</FluentAnchorButton></div></div>
+ <div class="details-header-context"><span>Unidade <strong>@Display(record.Unit)</strong></span><span>Equipamento pai <strong>@Display(record.Equipment)</strong></span><span><strong>@record.Alarms.Count</strong> alarmes no total</span><span><strong>@record.Alarms.Count(a=>a.Enabled)</strong> habilitados</span><span><strong>@record.Connections.Count</strong> relações ativas</span></div></header>
+ <div class="registration-tabs details-tabs" role="tablist" aria-label="Ficha técnica do instrumento">@for(var i=0;i<tabs.Length;i++){var index=i;<button type="button" role="tab" id="@($"details-tab-{i}")" aria-selected="@((tab==i).ToString().ToLowerInvariant())" aria-controls="@($"details-panel-{i}")" tabindex="@(tab==i?0:-1)" @ref="tabButtons[index]" @onkeydown="e=>TabKey(e,index)" @onclick="()=>tab=index">@tabs[i]</button>}</div></div>
+ <section class="details-panel" id="details-panel-0" role="tabpanel" aria-labelledby="details-tab-0" hidden="@(tab!=0)">
+ <div class="details-section-title"><div><h2>Visão geral</h2><p>Identificação e relações cadastradas para este instrumento.</p></div></div>
+ <div class="details-overview-grid"><section class="details-info-card"><h3>Identificação</h3><dl class="details-facts two-column"><div><dt>TAG</dt><dd>@Display(record.Tag)</dd></div><div><dt>Unidade</dt><dd>@Display(record.Unit)</dd></div><div><dt>Equipamento pai</dt><dd>@Display(record.Equipment)</dd></div><div><dt>Localização física</dt><dd>@Display(record.LocationCode)</dd></div></dl></section>
+ <section class="details-info-card"><h3>Configuração cadastrada</h3><dl class="details-facts two-column"><div><dt>Alarmes desabilitados</dt><dd>@record.Alarms.Count(a=>!a.Enabled)</dd></div><div><dt>Equipamentos afetados em relações ativas</dt><dd>@record.Connections.Where(c=>!string.IsNullOrWhiteSpace(c.Equipment)).Select(c=>c.Equipment).Distinct(StringComparer.OrdinalIgnoreCase).Count()</dd></div><div><dt>Documentos associados</dt><dd>@documents.Count</dd></div><div><dt>Fotografias</dt><dd>@record.Planning.Photos.Count</dd></div></dl></section></div>
+ <div class="details-section-title relation-heading"><div><h3>Relações ativas</h3><p>Instrumento → alarme → equipamento afetado. Somente vínculos salvos.</p></div><FluentButton OnClick="()=>tab=1">Consultar alarmes e ações</FluentButton></div>
+ @if(record.Connections.Count==0){<p class="detail-empty">Nenhuma relação ativa cadastrada para este instrumento.</p>}
+ else{<div class="details-table-scroll overview-relations" tabindex="0" role="region" aria-label="Resumo das relações ativas"><table class="simple-table"><thead><tr><th scope="col">Alarme</th><th scope="col">Condição</th><th scope="col">Equipamento afetado</th><th scope="col">Relações</th></tr></thead><tbody>@foreach(var relation in record.Connections.GroupBy(c=>(c.CauseCode,c.CauseDescription,c.Equipment)).Take(12)){<tr><td><strong>@Display(relation.Key.CauseCode)</strong></td><td>@Display(relation.Key.CauseDescription)</td><td>@Display(relation.Key.Equipment)</td><td>@relation.Count()</td></tr>}</tbody></table></div>@if(record.Connections.GroupBy(c=>(c.CauseCode,c.Equipment)).Count()>12){<p class="detail-muted">Resumo limitado a 12 grupos. Consulte a aba Alarmes e ações ou a matriz para ver os demais vínculos.</p>}}
+ <details class="details-metadata"><summary>Identificação do registro</summary><dl class="details-facts"><div><dt>Identificador</dt><dd>@record.Id</dd></div><div><dt>Versão</dt><dd>@record.Version</dd></div></dl></details>
+ </section>
+ <section class="details-panel" id="details-panel-1" role="tabpanel" aria-labelledby="details-tab-1" hidden="@(tab!=1)"><div class="details-section-title"><div><h2>Alarmes e ações</h2><p>Consulte as condições e os equipamentos afetados por cada alarme.</p></div><div class="editor-tools"><FluentButton OnClick="ExpandAll" Disabled="@(record.Alarms.Count==0)">Expandir todos</FluentButton><FluentButton OnClick="()=>expanded.Clear()" Disabled="@(expanded.Count==0)">Recolher todos</FluentButton></div></div>
+ <div class="details-alarm-filter"><FluentSelect TOption="AlarmFilter" TValue="string" Label="Exibir alarmes" Items="filters" OptionText="@(f=>f.Label)" OptionValue="@(f=>f.Key)" @bind-Value="filter" Width="260px" /><span role="status">@VisibleAlarms.Count() de @record.Alarms.Count alarmes</span></div>
+ @if(record.Alarms.Count==0){<div class="detail-empty"><h3>Nenhum alarme cadastrado</h3><p>Este instrumento ainda não possui condições de alarme.</p></div>}
+ else if(!VisibleAlarms.Any()){<p class="detail-empty">Nenhum alarme corresponde ao filtro selecionado.</p>}
+ else{<FluentAccordion ExpandMode="AccordionExpandMode.Multi" Block="true" Class="details-accordion" HeadingLevel="3">@foreach(var alarm in VisibleAlarms){<InstrumentAlarmDetails @key="alarm.Id" Alarm="alarm" Expanded="expanded.Contains(alarm.Id)" ExpandedChanged="value=>SetExpanded(alarm.Id,value)" />}</FluentAccordion>}
+ </section>
+ <section class="details-panel" id="details-panel-2" role="tabpanel" aria-labelledby="details-tab-2" hidden="@(tab!=2)"><InstrumentDocumentDetails Documents="documents" /></section>
+ <section class="details-panel" id="details-panel-3" role="tabpanel" aria-labelledby="details-tab-3" hidden="@(tab!=3)"><InstrumentPlanningDetails Record="record" /></section>
+ </article>
+}
+@code{
+ [Parameter]public Guid Id{get;set;}
+ PortalRecord? record;IReadOnlyList<InstrumentDocument> documents=[];bool loading;string?error;int tab;string filter="all";readonly HashSet<Guid> expanded=[];readonly ElementReference[] tabButtons=new ElementReference[4];
+ static readonly string[] tabs=["Visão geral","Alarmes e ações","Documentação","Apoio ao planejamento"];
+ sealed record AlarmFilter(string Key,string Label);
+ static readonly AlarmFilter[] filters=[new("all","Todos os alarmes"),new("enabled","Somente habilitados"),new("disabled","Somente desabilitados"),new("linked","Somente com ações vinculadas")];
+ IEnumerable<PortalAlarm> VisibleAlarms=>Filter(record?.Alarms??[],filter);
+ protected override Task OnParametersSetAsync(){tab=0;filter="all";expanded.Clear();return Load();}
+ async Task Load(){loading=true;record=null;error=null;try{record=await Api.Get<PortalRecord>($"api/records/{Id}");AlarmPresets.Migrate(record);documents=Documents(record);}catch(Exception ex){error=ex.Message;}finally{loading=false;}}
+ void SetExpanded(Guid id,bool value){if(value)expanded.Add(id);else expanded.Remove(id);}
+ void ExpandAll()=>expanded.UnionWith(VisibleAlarms.Select(a=>a.Id));
+ async Task TabKey(KeyboardEventArgs e,int index){var next=e.Key switch{"ArrowRight"=>(index+1)%4,"ArrowLeft"=>(index+3)%4,"Home"=>0,"End"=>3,_=>-1};if(next>=0){tab=next;await tabButtons[next].FocusAsync();}}
+}
+

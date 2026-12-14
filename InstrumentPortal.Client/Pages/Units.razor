@@ -1,0 +1,21 @@
+@page "/unidades"
+@inject PortalApiClient Api
+<PageTitle>Unidades · Portal</PageTitle>
+<FluentLink Href="/cadastro">Cadastrar / editar</FluentLink><div class="simple-heading"><h1>@(EditMode?"Editar unidade":"Cadastrar unidade")</h1><p>@(EditMode?"Escolha uma unidade na lista para editar.":"Cadastre as unidades que poderão ser selecionadas nos instrumentos.")</p></div>
+@if(error is not null){<FluentMessageBar Intent="MessageBarIntent.Error">@error</FluentMessageBar>}
+@if(message is not null){<FluentMessageBar Intent="MessageBarIntent.Success">@message</FluentMessageBar>}
+@if(Api.CanEdit&&(!EditMode||editing)){<form @onsubmit="Save" @onsubmit:preventDefault><fieldset><legend>@(editing?"Editar unidade":"Nova unidade")</legend><div class="register-grid"><FluentTextInput Label="Código da unidade" Placeholder="U-211" @bind-Value="draft.Code" Disabled="@(busy||editing)" Width="100%" /><FluentTextInput Label="Nome da unidade" Placeholder="Unidade de compressão" @bind-Value="draft.Name" Disabled="busy" Width="100%" /></div><div class="unit-actions"><FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="busy">Salvar unidade</FluentButton>@if(editing){<FluentButton Type="ButtonType.Button" OnClick="New" Disabled="busy">Cancelar edição</FluentButton>}</div></fieldset></form>}
+@if(loading){<p role="status">Carregando unidades…</p>}
+else if(units.Count==0){<p>Nenhuma unidade cadastrada. Comece informando o código e o nome acima.</p>}
+else{<div class="table-scroll"><table class="simple-table"><thead><tr><th>Código</th><th>Nome</th>@if(Api.CanEdit){<th></th>}</tr></thead><tbody>@foreach(var unit in units){<tr><td><strong>@unit.Code</strong></td><td>@unit.Name</td>@if(Api.CanEdit){<td><FluentButton OnClick="()=>Edit(unit)">Editar</FluentButton></td>}</tr>}</tbody></table></div>}
+@code{
+ [SupplyParameterFromQuery(Name="modo")]public string? Mode{get;set;}
+ bool EditMode=>Mode=="editar";
+ List<PortalUnit> units=[];PortalUnit draft=new();bool busy,loading,editing;string?error,message;
+ protected override async Task OnInitializedAsync(){loading=true;try{await Load();}catch(Exception ex){error=ex.Message;}finally{loading=false;}}
+ async Task Load()=>units=await Api.Get<List<PortalUnit>>("api/units");
+ void Edit(PortalUnit unit){draft=PortalJson.Clone(unit);editing=true;error=null;message=null;}
+ void New(){draft=new();editing=false;}
+ async Task Save(){busy=true;try{var saved=await Api.Post<PortalUnit>("api/units",draft);await Load();New();message=$"Unidade {saved.Code} salva. Ela já está disponível no cadastro de instrumentos.";error=null;}catch(Exception ex){error=ex.Message;message=null;}finally{busy=false;}}
+}
+

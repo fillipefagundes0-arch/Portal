@@ -1,67 +1,61 @@
-# Portal de Automação
+# Portal de Instrumentação
 
-Primeira versão em ASP.NET Core 10 + Blazor Server, preparada para Windows/IIS e SQL Server. Sem integração com PLCs ou alarmes em tempo real.
+Portal em Blazor WebAssembly, Fluent UI Blazor 5 e ASP.NET Core 10, com banco SQLite local. A versão Windows abre por `Portal.exe`, com .NET e interface incluídos, sem Docker, Java ou IIS. Procedimento: [executável Windows](docs/executavel-windows.md).
 
-## Funcionalidades
+## Versão 1.0.0
 
-- Consulta por TAG, descrição, área e alarme (até 200 registros por busca).
-- Cadastro de instrumentos com TAG única, especificações, localização e rastreio da última alteração.
-- Múltiplos alarmes por instrumento: código único no instrumento, descrição, prioridade, limite, unidade, causas, efeitos e ação recomendada.
-- Upload de fotos/documentos até 20 MB, nomes internos aleatórios e download autorizado. Arquivos ficam fora da pasta pública; download como anexo.
-- Identidade Windows completa `DOMINIO\chave`, sem guardar ou receber senha no portal.
-- Visualização: consulta/download. Planejamento: também cadastro e anexos. Automação: também alarmes. Administração de acessos é uma permissão adicional independente do perfil.
-- Registro de alterações e prevenção de sobrescrita concorrente do instrumento.
+Baixe o [pacote Windows com base limpa](https://github.com/fillipefagundes0-arch/Portal/releases/tag/v1.0.0), extraia em uma pasta nova e execute `Portal.exe`. No primeiro uso, defina a senha de `admin` na janela do programa. Não copie a pasta `Dados` de outra instalação se quiser começar sem cadastros. O banco e os usuários anteriores não acompanham a distribuição.
 
-## Desenvolvimento local
+O código-fonte fica neste repositório; os executáveis ficam nas Releases. [Histórico de versões](CHANGELOG.md).
 
-Requer SDK .NET 10. Em Linux use SQLite somente em Development. Cada tarefa em nuvem já está isolada: use este checkout; não crie worktrees sem solicitação.
+## Três telas
 
-```bash
-cd /workspace/Portal
-mkdir -p Portal/App_Data
-ASPNETCORE_ENVIRONMENT=Development DatabaseProvider=Sqlite \
-ConnectionStrings__Portal='Data Source=App_Data/portal.db' \
-LocalDevelopmentIdentity=true BootstrapAdmin='LOCAL\dev' \
-dotnet run --project Portal --urls http://127.0.0.1:5080
-```
+- **Buscar**: pesquisa instrumentos por TAG, descrição, unidade ou equipamento.
+- **Cadastrar**: salva os dados do instrumento e suas relações de causa e efeito em uma única tela. Abra um resultado da busca para editar.
+- **Causa e efeito**: monta a tabela consultando as relações reais no banco. Cada ponto representa uma relação cadastrada. A tela só consulta após preencher unidade, equipamento ou TAG e clicar em Consultar. Filtros adicionais são combinados; a API também recusa consultas sem filtro.
 
-A identidade local só funciona para conexões loopback em Development; não use esse modo em produção. Sem ela, acesso sem identidade Windows é negado. Não há dados fictícios adicionados automaticamente. O primeiro administrador é criado apenas se a tabela de usuários estiver vazia. A identidade recebida do IIS deve corresponder à chave completa cadastrada, incluindo domínio; não pressupomos o nome do domínio da Petrobras.
+No cadastro, os quatro níveis HH/H/L/LL são sugeridos a partir da variável e dos modificadores da TAG: PI → PAHH, LI → LAHH, TI → TAHH, FIT → FAHH, PZI → PZAHH, PDI → PDAHH, e assim por diante, com checkbox. Código e descrição são editáveis. Cada alarme tem sua própria lista de ações. Alarmes desabilitados preservam o preenchimento, mas não entram na matriz; alarmes habilitados também podem ser salvos sem ações.
 
-```bash
-dotnet build Portal/Portal.csproj
-dotnet run --project tests/Portal.Tests.csproj
-```
+A distribuição Windows padrão tem base limpa, sem pasta `Dados` nem cadastros existentes. Os 1002 instrumentos migrados permanecem somente na cópia de desenvolvimento, separada da distribuição limpa.
 
-## Windows e instalador
+## TAGs e unidades
 
-O pacote inicial é ZIP com instalador PowerShell, executado como administrador. Não é ainda um MSI/EXE assinado. A execução real no Windows/AD precisa de homologação pela TI.
+A TAG salva usa letras, um sublinhado e de 4 a 12 dígitos (ex.: PI_211001). Entrada com hífen ou sem separador é normalizada; formatos inválidos são recusados pela API. Alarmes também usam sublinhado. Códigos de ações continuam livres.
 
-Pré-requisitos:
-1. Windows com IIS, Windows Authentication, WebSockets e ferramentas de gerenciamento habilitados.
-2. ASP.NET Core **10 Hosting Bundle** oficial (módulo IIS necessário mesmo com publicação self-contained).
-3. SQL Server Express ou SQL Server corporativo com banco e permissões preparados pela TI; certificado SQL confiável. Não desabilite a validação TLS para contornar erros de certificado.
-4. Servidor/estações e navegador com políticas corporativas de autenticação integrada apropriadas. A TI deve verificar domínio, zona da intranet, Kerberos/SPN e, se necessário, identidade gMSA do pool.
+Cadastre primeiro as unidades em **Unidades** (código U-211 e nome). O instrumento seleciona uma unidade já existente. Os três primeiros dígitos da TAG sugerem U-211; o usuário pode escolher outra, e essa escolha é preservada ao editar. Se a unidade sugerida não existir, a tela avisa e permite cadastrar em outra aba e atualizar a lista sem perder o formulário. A API exige unidade cadastrada e preserva o vínculo no banco.
 
-Produza o pacote em uma máquina com SDK e acesso ao NuGet:
+A geração usa a primeira letra e modificadores iniciais D/F/Q/K/X/Y/Z, seguida de A e HH/H/L/LL. Para variáveis definidas pelo usuário, a descrição é editável. É a convenção do projeto e não uma certificação de interpretação de qualquer TAG industrial. Referência de identificação de variáveis/modificadores: [documentação de instrumentação publicada pela ISA](https://www.isa.org/getmedia/e122051e-8c8c-48be-97ef-5d344c585771/Chapter7_ControlLoop-1.pdf).
+
+## Executar
+
+No pacote Windows, dê dois cliques em `Portal.exe`. Os dados ficam em `Dados` ao lado do executável. Sem banco existente, a janela solicita a criação da senha do usuário `admin`. Com dados migrados, use as contas anteriores.
+
+Para desenvolvimento, requer apenas SDK .NET 10:
 
 ```powershell
-.\installer\Build-Package.ps1
-# Extraia artifacts\PortalAutomacao.zip, abra PowerShell como administrador:
-.\Install-Portal.ps1 -AdminKey 'DOMINIO\chave' -ConnectionString 'Server=SERVIDOR\SQLEXPRESS;Database=PortalAutomacao;Integrated Security=True;Encrypt=True;TrustServerCertificate=False'
+./scripts/start-windows-local.ps1
 ```
 
-O instalador copia a aplicação, configura o site/pool IIS, desabilita acesso anônimo, habilita Windows Authentication e prepara permissões de arquivos. Não instala SQL, não ingressa no domínio, não solicita senhas e não configura DNS/certificados/firewall. O pool usa ApplicationPoolIdentity; a conexão integrada ao SQL é feita **pelo pool**, não pelo usuário conectado. A TI deve conceder acesso ao banco à identidade apropriada do pool (local ou corporativa). Não habilite impersonação/delegação para resolver isso sem projeto da TI.
+Acesse http://127.0.0.1:5080/. O padrão atende somente o próprio computador; publicação para outros clientes usa HTTPS, conforme o procedimento. O login continua local; AD/LDAPS não foi implementado.
 
-Configure HTTPS no IIS com certificado corporativo, hostname e binding antes da liberação. A porta HTTP inicial é para homologação local controlada. Valide com contas reais: administrador inicial, cada perfil e conta não cadastrada. Uma resposta em `/health` só confirma processo; a consulta e gravação precisam funcionar para confirmar o banco e o acesso. `BootstrapAdmin` não promove usuários em banco já existente e pode ser removido da configuração após bootstrap.
+Para gerar o executável: `./scripts/publicar-windows.ps1 -Output artifacts/Portal-Windows-Novo`. Para incluir uma cópia consistente do banco, acrescente `-DataSource Dados` com o portal encerrado.
 
-## Dados, backup e atualizações
+## Armazenamento da nova versão
 
-- Banco contém cadastros, permissões, metadados de anexos e auditoria. Os arquivos ficam em `C:\ProgramData\PortalAutomacao\attachments`.
-- Faça backup consistente do SQL **e** dessa pasta; teste restauração e restrinja acesso aos backups. A auditoria inicial registra operações, não um histórico completo de valores anteriores.
-- Esta versão usa `EnsureCreated` para banco novo. Não possui migrações de esquema; alterações futuras exigem migração planejada antes da atualização. Não execute atualização de esquema automaticamente sobre dados existentes.
-- O instalador recusa sobrescrever configuração existente. Para atualizar, faça backup, pare apenas o site/pool PortalAutomacao, publique para uma pasta temporária, preserve `appsettings.Production.json` e a pasta externa de dados, aplique eventual migração revisada, substitua binários e reinicie. Mantenha o pacote anterior para rollback compatível com o banco.
-- Homologar limites/quota de armazenamento, antivírus corporativo nos anexos, retenção da auditoria, HTTPS e recuperação de desastre antes de produção. Validação de extensão/tamanho não substitui antivírus.
+SQLite: `Dados/portal.db`; anexos: `Dados/files`; chaves: `Dados/keys`. Gravações são transacionais, com validação de duplicidade e versão. Ações com a mesma identidade podem ser compartilhadas entre causas; descrições conflitantes são rejeitadas. A matriz usa os alarmes habilitados e as ações persistidas.
 
-## Limites da entrega inicial
+O Neo4j original, volume `instrumentportal_graph-data-v2`, e os arquivos de `InstrumentPortal.Api/App_Data_v2` foram preservados. A migração para SQLite só lê a origem. O relatório fica em `Dados/migracao.json`; as sessões não são migradas.
 
-Sem exclusão de instrumentos/anexos, integração com SAP/PLC, notificações, importação em lote ou painel de alarmes ativos. SQL Server, IIS, instalador e AD precisam ser testados em Windows corporativo; testes locais usam SQLite. Não há credenciais ou conexão real à Petrobras incluídas.
+## Verificar
+
+`dotnet run --project InstrumentPortal.Tests -- --sqlite` executa os testes de API em uma base SQLite temporária isolada, sem Docker. Inclui permissões, usuários, uploads, concorrência, rollback e matriz. O script `test-engineering.ps1` e os procedimentos Docker permanecem como fluxo histórico Neo4j, não como requisito da versão Windows.
+
+A tabela documenta relações cadastradas; não representa estado real nem envia comandos a controladores.
+
+## Carga de 1000 instrumentos de demonstração
+
+Registro histórico da carga Neo4j, já incluída na cópia migrada. O utilitário abaixo não grava no SQLite.
+
+Carga solicitada pelo usuário em 08/11/2026: `dotnet run --project tools/Portal.Seed/Portal.Seed.csproj`. Usa o Neo4j local em 7687 e as credenciais de `.env.local`. Cria 1000 instrumentos, 10 unidades livres a partir de U-301, 100 equipamentos, quatro alarmes sugeridos por instrumento (dois habilitados) e múltiplas ações por causa. Os nomes identificam os dados como DEMONSTRAÇÃO. Não modifica cadastros existentes. A gravação é uma transação única, com controle de conflitos; repetir a execução do mesmo lote não duplica instrumentos.
+
+Após gravar, a ferramenta valida os 1000 registros pela paginação e pelas regras do cadastro e consulta as dez matrizes de unidade. O relatório fica em `artifacts/seed/demo-1000-report.json`. A carga inicial adicionou 1000 aos 2 instrumentos existentes, totalizando 1002. Consulte U-301, o equipamento C-30101 ou a TAG PI_301001 para explorar os exemplos.

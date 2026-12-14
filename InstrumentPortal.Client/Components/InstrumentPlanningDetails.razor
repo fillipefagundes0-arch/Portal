@@ -1,0 +1,14 @@
+@using static InstrumentPortal.Client.InstrumentDetailsPresentation
+<div class="details-section-title"><div><h2>Apoio ao planejamento</h2><p>Condições registradas para preparar a intervenção.</p></div></div>
+<div class="planning-details-grid">
+ <section class="planning-group"><h3><FluentIcon Value="@(new Icons.Regular.Size20.Location())" /> Localização</h3><dl class="details-facts"><div><dt>Localização física</dt><dd>@Display(Record.LocationCode)</dd></div><div><dt>Observações de acesso</dt><dd>@Display(Record.Planning.AccessNotes)</dd></div></dl>
+ <h4>Fotografias</h4>@if(Record.Planning.Photos.Count==0){<p class="detail-muted">Nenhuma fotografia cadastrada.</p>}else{<div class="details-photos">@foreach(var photo in Record.Planning.Photos){<figure @key="photo.Key"><a href="@FileUrl(photo,true)" target="_blank" rel="noopener"><img src="@FileUrl(photo,true)" alt="@($"Localização do instrumento: {photo.Name}")" loading="lazy" /><span>@photo.Name</span></a><a href="@FileUrl(photo)">Baixar fotografia</a></figure>}</div>}
+ </section>
+ <section class="planning-group"><h3><FluentIcon Value="@(new Icons.Regular.Size20.Wrench())" /> Preparação</h3><dl class="details-facts">
+ <div><dt>Andaime ou plataforma</dt><dd><span class="assessment @AssessmentClass(Record.Planning.Scaffold)">@Assessment(Record.Planning.Scaffold)</span></dd></div>
+ <div><dt>Parada de equipamento</dt><dd><span class="assessment @AssessmentClass(Record.Planning.Shutdown)">@Assessment(Record.Planning.Shutdown)</span></dd></div>
+ <div><dt>Liberação operacional</dt><dd><span class="assessment @AssessmentClass(Record.Planning.OperationalRelease)">@Assessment(Record.Planning.OperationalRelease)</span></dd></div>
+ </dl><p class="detail-muted">“Não avaliado” indica uma avaliação pendente.</p></section>
+ <section class="planning-group"><h3><FluentIcon Value="@(new Icons.Regular.Size20.ClipboardTask())" /> Execução</h3><dl class="details-facts"><div><dt>Especialidade responsável</dt><dd>@Display(Record.Planning.Specialty)</dd></div><div><dt>Tempo estimado de intervenção</dt><dd>@Display(Record.Planning.EstimatedTime)</dd></div><div><dt>Observações de manutenção</dt><dd>@Display(Record.Planning.MaintenanceNotes)</dd></div></dl></section>
+</div>
+@code{[Parameter,EditorRequired]public PortalRecord Record{get;set;}=null!;}

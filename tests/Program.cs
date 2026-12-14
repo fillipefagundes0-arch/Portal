@@ -52,6 +52,7 @@ try {
  await Check("audit recorded", async () => { if ((await service.History()).Count < 5) throw new Exception(); });
  Console.WriteLine($"{passed} passed, 0 failed");
 } finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(root, true); }
+await ApiChecks.Run();
 sealed class Factory(DbContextOptions<PortalDb> options) : IDbContextFactory<PortalDb> { public PortalDb CreateDbContext() => new(options); }
 sealed class Identity : AuthenticationStateProvider {
  public string? Key { get; set; }

@@ -1,0 +1,20 @@
+@page "/login"
+@layout Layout.EmptyLayout
+@inject PortalApiClient Api
+@inject NavigationManager Navigation
+<PageTitle>Entrar · Portal de Instrumentação</PageTitle>
+<div class="login-panel">
+ <FluentText Size="TextSize.Size600" Weight="TextWeight.Semibold">Portal de Instrumentação</FluentText>
+ <h1>Acessar o portal</h1><p>Busque instrumentos, cadastre relações e consulte causa e efeito.</p>
+ @if(error is not null){<FluentMessageBar Intent="MessageBarIntent.Error">@error</FluentMessageBar>}
+ <form @onsubmit="Submit" @onsubmit:preventDefault>
+  <FluentTextInput Label="Usuário" @bind-Value="login" Width="100%" AutoComplete="username" />
+  <FluentTextInput Label="Senha" @bind-Value="password" TextInputType="TextInputType.Password" Width="100%" AutoComplete="current-password" />
+  <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="busy">@(busy?"Entrando…":"Entrar")</FluentButton>
+ </form>
+ <FluentLink Href="/recover">Recuperar acesso</FluentLink>
+</div>
+@code {
+ string login="",password="";string? error;bool busy;
+ async Task Submit(){busy=true;try{await Api.Login(login,password);password="";Navigation.NavigateTo(Api.User?.MustChangePassword==true?"/account":"/",true);}catch(Exception ex){error=ex.Message;}finally{busy=false;}}
+}

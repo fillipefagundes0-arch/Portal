@@ -1,0 +1,54 @@
+@page "/usuarios"
+@inject PortalClientService Service
+<PageTitle>Controle de acessos</PageTitle>
+<h1>Controle de acessos</h1>
+<p>Cadastre a identidade Windows completa. A senha é validada pelo Windows, sem armazenamento no portal.</p>
+@if (message is not null) { <p class="message" role="status">@message</p> }
+@if (loading) { <p role="status">Carregando acessos…</p> }
+@if (authorized) {
+ <section class="card"><h2>Autorizar ou atualizar usuário</h2>
+  <EditForm Model="edit" OnValidSubmit="Save" FormName="user" @key="edit">
+   <DataAnnotationsValidator /><ValidationSummary />
+   <div class="grid">
+    <FluentTextInput Label="Identidade Windows" @bind-Value="edit.Key" Placeholder="DOMÍNIO\chave" Width="100%" Disabled="@busy" />
+    <FluentSelect Label="Perfil" Items="profiles" @bind-Value="edit.Profile" Width="100%" Disabled="@busy" />
+    <div class="checks">
+     <FluentCheckbox Label="Acesso ativo" @bind-Value="edit.Active" Disabled="@busy" />
+     <FluentCheckbox Label="Administrador de acessos" @bind-Value="edit.Administrator" Disabled="@busy" />
+    </div>
+   </div>
+   <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="@busy">Salvar acesso</FluentButton>
+  </EditForm>
+ </section>
+ <section class="card"><h2>Usuários</h2>
+  <div class="table-wrap"><FluentDataGrid Items="users.AsQueryable()" Style="min-width: 600px; width: 100%">
+   <PropertyColumn Property="@(u => u.Key)" Title="Chave" Sortable="true" />
+   <PropertyColumn Property="@(u => u.Profile)" Title="Perfil" />
+   <TemplateColumn Title="Status">@(context.Active ? "Ativo" : "Desativado")</TemplateColumn>
+   <TemplateColumn Title="Administrador">@(context.Administrator ? "Sim" : "Não")</TemplateColumn>
+   <TemplateColumn Title="Ações"><FluentButton OnClick="() => Edit(context)" Disabled="@busy" aria-label="@($"Editar acesso de {context.Key}")">Editar</FluentButton></TemplateColumn>
+  </FluentDataGrid></div>
+ </section>
+ <section class="card"><h2>Últimas 100 alterações</h2>
+  @foreach (var entry in history) { <p><span class="muted">@entry.At.ToString("dd/MM/yyyy HH:mm") UTC · @entry.User</span><br />@entry.Action</p> }
+ </section>
+}
+@code {
+ static readonly AccessProfile[] profiles = Enum.GetValues<AccessProfile>();
+ bool authorized, busy, loading = true; string? message; PortalUser edit = new(); List<PortalUser> users = []; List<AuditEntry> history = [];
+ protected override async Task OnInitializedAsync() {
+  try { await Reload(); authorized = true; }
+  catch (Exception ex) when (ex is UnauthorizedAccessException or System.ComponentModel.DataAnnotations.ValidationException) { message = ex.Message; }
+  catch { message = "Não foi possível carregar os acessos. Tente novamente."; }
+  finally { loading = false; }
+ }
+ async Task Reload() { users = await Service.Users(); history = await Service.History(); }
+ void Edit(PortalUser user) { edit = new() { Key = user.Key, Profile = user.Profile, Active = user.Active, Administrator = user.Administrator }; }
+ async Task Save() {
+  if (busy) return; busy = true;
+  try { await Service.SaveUser(edit); await Reload(); edit = new(); message = "Permissões atualizadas."; }
+  catch (Exception ex) when (ex is UnauthorizedAccessException or System.ComponentModel.DataAnnotations.ValidationException) { message = ex.Message; }
+  catch { message = "Não foi possível salvar o acesso. Tente novamente."; }
+  finally { busy = false; }
+ }
+}

@@ -1,0 +1,23 @@
+@inject PortalApiClient Api
+<FluentDialog @ref="dialog" Modal="true" PreventDismissOnEscape="true" aria-labelledby="quick-title"><FluentDialogBody><section class="quick-dialog">
+ <h2 id="quick-title">Cadastrar @Label</h2>
+ @if(error is not null){<FluentMessageBar Intent="MessageBarIntent.Error">@error</FluentMessageBar>}
+ <div class="register-grid">
+ @if(Kind is "unit" or "equipment"){<FluentTextInput Label="Código" @bind-Value="code" Width="100%" Required="true" />}
+ <FluentTextInput Label="@(Kind is "unit" or "equipment"?"Descrição":"Nome")" @bind-Value="name" Width="100%" Required="true" />
+ @if(Kind=="equipment"){<FluentSelect TOption="PortalUnit" TValue="string" Label="Unidade do equipamento" Items="Units" OptionText="@(u=>u.Display)" OptionValue="@(u=>u.Code)" @bind-Value="unit" Width="100%" />}
+ </div><div class="editor-tools"><FluentButton OnClick="Save" Disabled="busy" Appearance="ButtonAppearance.Primary">@(busy?"Cadastrando…":"Cadastrar e selecionar")</FluentButton><FluentButton OnClick="()=>Closed.InvokeAsync()" Disabled="busy">Cancelar</FluentButton></div>
+ </section></FluentDialogBody></FluentDialog>
+@code{
+ [Parameter]public string Kind{get;set;}="";
+ [Parameter]public string SelectedUnit{get;set;}="";
+ [Parameter]public List<PortalUnit> Units{get;set;}=[];
+ [Parameter]public EventCallback<string> Created{get;set;}
+ [Parameter]public EventCallback Closed{get;set;}
+ FluentDialog? dialog;
+ protected override async Task OnAfterRenderAsync(bool firstRender){if(firstRender&&dialog is not null)await dialog.ShowAsync();}
+ string code="",name="",unit="";string?error;bool busy;
+ string Label=>Kind switch{"unit"=>"unidade","equipment"=>"equipamento","type"=>"tipo de ação","action"=>"comando",_=>"tipo de documento"};
+ protected override void OnInitialized(){unit=SelectedUnit;}
+ async Task Save(){if(busy)return;busy=true;try{string value;if(Kind=="unit")value=(await Api.Post<PortalUnit>("api/units",new PortalUnit{Code=code,Name=name})).Code;else if(Kind=="equipment")value=(await Api.Post<PortalEquipment>("api/equipment",new PortalEquipment{Code=code,Name=name,Unit=unit})).Code;else value=(await Api.Post<ActionOption>("api/action-catalog",new ActionOption(Kind,name))).Name;await Created.InvokeAsync(value);}catch(Exception ex){error=ex.Message;}finally{busy=false;}}
+}

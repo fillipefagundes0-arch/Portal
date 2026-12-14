@@ -1,0 +1,8 @@
+@using static InstrumentPortal.Client.InstrumentDetailsPresentation
+<div class="details-section-title"><div><h2>Documentação</h2><p>@Documents.Count documento(s) associado(s) ao instrumento.</p></div></div>
+@if(Documents.Count==0){<div class="detail-empty"><h3>Nenhum documento associado</h3><p>Os documentos técnicos cadastrados para este instrumento aparecerão aqui.</p></div>}
+else{<div class="details-table-scroll documents-table" tabindex="0" role="region" aria-label="Documentos do instrumento"><table class="simple-table"><caption class="details-sr-only">Documentos técnicos do instrumento</caption><thead><tr><th scope="col">Número / descrição</th><th scope="col">Tipo</th><th scope="col">Revisão</th><th scope="col">Atualização</th><th scope="col">Arquivo associado</th></tr></thead><tbody>
+@foreach(var document in Documents){<tr @key="document.Id"><td><strong>@Display(document.Number)</strong>@if(!string.IsNullOrWhiteSpace(document.Description)){<small class="document-description">@document.Description</small>}</td><td>@Display(document.Type)</td><td>@Display(document.Revision)</td><td>@Date(document.UpdatedAt)</td><td>@if(document.File is {} file){<span class="document-description">@file.Name</span><div class="detail-file-links"><FluentButton OnClick="()=>Open(file)">Abrir</FluentButton><a href="@FileUrl(file)">Baixar</a></div>}else{<span>Sem anexo</span>}</td></tr>}
+</tbody></table></div>}
+@if(preview is not null){<InstrumentDocumentPreview @key="previewSession" File="preview" Closed="()=>preview=null" />}
+@code{[Parameter]public IReadOnlyList<InstrumentDocument> Documents{get;set;}=[];PortalAttachment?preview;long previewSession;void Open(PortalAttachment file){preview=file;previewSession++;}}
